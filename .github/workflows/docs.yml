@@ -1,0 +1,27 @@
+name: Documentation checks
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '**.md'
+      - 'docs/**'
+      - 'scripts/check-public-tree.py'
+      - '.github/workflows/docs.yml'
+      - 'apps/ios/Zvyaz.xcodeproj/project.pbxproj'
+  pull_request:
+    paths:
+      - '**.md'
+      - 'docs/**'
+      - 'scripts/check-public-tree.py'
+      - '.github/workflows/docs.yml'
+      - 'apps/ios/Zvyaz.xcodeproj/project.pbxproj'
+permissions:
+  contents: read
+jobs:
+  public-tree:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Validate links, SVG, signing hygiene and measurement data
+        run: python3 scripts/check-public-tree.py

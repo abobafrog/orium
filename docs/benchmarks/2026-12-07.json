@@ -97,19 +97,25 @@
   "packages": [
     {
       "label": "macOS offline ZIP",
-      "bytes": 12085002,
-      "release": "0.1.0-alpha.20261207.2"
+      "bytes": 11912938,
+      "release": "0.1.0-alpha.20261207.3",
+      "asset": "ORIUM-Offline-macOS-0.1.0-alpha.20261207.3.zip",
+      "sha256": "18377fadef3700447b1899ef571807e38c40c206f43722dc7e97dd58cf7eae85"
     },
     {
       "label": "Linux x86_64 tar.gz",
       "bytes": 3860817,
-      "release": "0.1.0-alpha.20261207.2"
+      "release": "0.1.0-alpha.20261207.3",
+      "asset": "ORIUM-Host-Linux-x86_64-0.1.0-alpha.20261207.3.tar.gz",
+      "sha256": "08d706bb97de9f9b6a16eb5c8c5c3d8c298e073827b77cc8120e5db613c1051d"
     },
     {
       "label": "Windows x86_64 ZIP",
-      "bytes": 2555676,
-      "release": "0.1.0-alpha.20261207.2"
+      "bytes": 2553250,
+      "release": "0.1.0-alpha.20261207.3",
+      "asset": "ORIUM-Host-Windows-x86_64-0.1.0-alpha.20261207.3.zip",
+      "sha256": "8c5db2c39acbb0e4222d6bd9b7be2e7e67f17dfec053145f2289b68bd64e12f8"
     }
   ],
-  "package_scope": "Packaging sample \u00b7 alpha.20261207.2 \u00b7 different payloads, not an OS comparison"
+  "package_scope": "Public alpha.20261207.3 \u00b7 different payloads, not an OS comparison"
 }

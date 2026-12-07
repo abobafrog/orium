@@ -47,3 +47,12 @@ python3 scripts/check-public-tree.py
 Проверяются локальные ссылки Markdown, безопасность SVG, отсутствие подписывающей team в generated project и согласованность графиков с JSON. Дополнительно перед публикацией используется Gitleaks с redacted report. Ни один scanner не доказывает отсутствие любых персональных данных или секретов.
 
 Методика ресурсных проб: [PERFORMANCE](PERFORMANCE.md). Сборки требуют свободного места: [BUILD_STORAGE](docs/BUILD_STORAGE.md).
+
+## Открытие репозитория и public alpha
+
+- Публичная история начинается с чистого snapshot; author/committer используют GitHub noreply. Старые owner-specific records сохранены в закрытом архиве.
+- Локальный Gitleaks scan публичного дерева и новой reachable history: 0 findings; GitHub secret scanning/push protection включены. Это не доказательство отсутствия любых секретов.
+- Старые commit/raw/release URLs и закрытые архивы при анонимной HTTP-проверке вернули 404. Чужие клоны и внешние caches этим не удаляются.
+- Alpha.20261207.3: macOS public build, ad-hoc подписи всех executables и app проверены; текущий home path отсутствует во всех 14 app files. Read-only DMG verification и offline install в отдельную локальную папку прошли; приложение не запускалось.
+- Linux и Windows artifacts собраны в GitHub Actions из exact public source revision, SOURCE_REVISION/Cargo.lock/SHA256 сверены. Windows install build ID совпадает с версией пакета; runtime на Windows не запускался.
+- Для документации отдельный workflow проверяет Markdown links, безопасные SVG, signing hygiene и dataset.

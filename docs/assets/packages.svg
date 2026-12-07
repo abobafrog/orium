@@ -203,8 +203,8 @@ L 767.60101 53.600642
    </g>
    <g id="patch_3">
     <path d="M 128.511646 61.600563 
-L 611.223911 61.600563 
-L 611.223911 94.616109 
+L 604.351144 61.600563 
+L 604.351144 94.616109 
 L 128.511646 94.616109 
 z
 " clip-path="url(#p32387f0182)" style="fill: #6985ad"/>
@@ -219,8 +219,8 @@ z
    </g>
    <g id="patch_5">
     <path d="M 128.511646 188.583433 
-L 230.593231 188.583433 
-L 230.593231 221.59898 
+L 230.496329 188.583433 
+L 230.496329 221.59898 
 L 128.511646 221.59898 
 z
 " clip-path="url(#p32387f0182)" style="fill: #295f9e"/>
@@ -231,16 +231,16 @@ L 767.60101 229.598901
 " style="fill: none; stroke: #bcc9d8; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_14">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #172b43" x="622.08843" y="80.965758" transform="rotate(-0 622.08843 80.965758)">12.09 MB</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #172b43" x="615.215663" y="80.965758" transform="rotate(-0 615.215663 80.965758)">11.91 MB</text>
    </g>
    <g id="text_15">
     <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #172b43" x="293.589108" y="144.457193" transform="rotate(-0 293.589108 144.457193)">3.86 MB</text>
    </g>
    <g id="text_16">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #172b43" x="241.45775" y="207.948628" transform="rotate(-0 241.45775 207.948628)">2.56 MB</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #172b43" x="241.360848" y="207.948628" transform="rotate(-0 241.360848 207.948628)">2.55 MB</text>
    </g>
    <g id="text_17">
-    <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #53687e" x="128.511646" y="35.600642" transform="rotate(-0 128.511646 35.600642)">Packaging sample · alpha.20261207.2 · different payloads, not an OS comparison</text>
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #53687e" x="128.511646" y="35.600642" transform="rotate(-0 128.511646 35.600642)">Public alpha.20261207.3 · different payloads, not an OS comparison</text>
    </g>
   </g>
   <g id="text_18">
