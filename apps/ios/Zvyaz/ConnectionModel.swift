@@ -32,6 +32,7 @@ final class ConnectionModel: ObservableObject {
         self.storagePrefix=legacyStorage ? "" : "device.\(deviceID.uuidString.lowercased())."
         self.history=HistoryStore(scope:legacyStorage ? nil : deviceID)
         self.automaticConnection=UserDefaults.standard.bool(forKey:storagePrefix+"connection.automatic")
+        self.remembersDeviceAuthorization = UserDefaults.standard.object(forKey: storagePrefix+"connection.rememberAuthorization") as? Bool ?? true
     }
     var hostPlatform:HostPlatform {
         if !profile.host_fingerprint.isEmpty,profile.host_platform_pin==profile.host_fingerprint,let platform=HostPlatform(rawValue:profile.host_platform ?? "") {return platform}
@@ -47,7 +48,11 @@ final class ConnectionModel: ObservableObject {
     var hasNativeMacTools:Bool {hostPlatform == .macos}
     var hasPosixTools:Bool {hostPlatform == .macos || hostPlatform == .linux}
     var hostSystemName:String {hostPlatform.title}
-    @Published var profile = ClientProfile()
+    @Published var profile = ClientProfile() {
+        didSet {
+            if !profile.hasSameAuthorization(as: oldValue) { forgetDeviceAuthorization() }
+        }
+    }
     @Published var publicKey = ""
     @Published var processText = ""
     @Published var processDate: Date?
@@ -193,6 +198,20 @@ final class ConnectionModel: ObservableObject {
     @Published private var closingTerminals: Set<UInt8> = []
     private var workspaceMode = false
     private var autoPolicy = AutoConnectionPolicy()
+    @Published private(set) var remembersDeviceAuthorization = true
+    private var deviceAuthorization = DeviceAuthorizationLease()
+    private var authorizationScope = UUID()
+    func setRemembersDeviceAuthorization(_ enabled: Bool) {
+        guard remembersDeviceAuthorization != enabled else { return }
+        remembersDeviceAuthorization = enabled
+        UserDefaults.standard.set(enabled, forKey: preference("connection.rememberAuthorization"))
+        forgetDeviceAuthorization()
+    }
+    func forgetDeviceAuthorization() {
+        deviceAuthorization.invalidate()
+        authorizationScope = UUID()
+        authenticationContext?.invalidate()
+    }
     @Published var automaticConnection = false
     func setAutomaticConnection(_ enabled: Bool) {
         automaticConnection = enabled
@@ -408,15 +427,28 @@ final class ConnectionModel: ObservableObject {
         systemSamples = []; systemMonitorError = nil; metricHistory = []; metricHistoryError = nil; metricHistoryBusy = false
         starting = true
         let current = UUID(); request = current
-        defer { if request == current { starting = false; authenticationContext = nil } }
+        let scope = authorizationScope
+        defer {
+            if request == current {
+                starting = false
+                authenticationContext?.invalidate(); authenticationContext = nil
+            }
+        }
         guard await DeviceAuthenticationQueue.acquire(current) else {return}
         defer {DeviceAuthenticationQueue.release(current)}
-        guard request==current,!Task.isCancelled else {return}
+        guard request == current, scope == authorizationScope, resumePolicy.foreground,
+              !Task.isCancelled else { return }
         do {
-            let context = LAContext(); authenticationContext = context
-            let approved = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Подключиться к \(displayName) · \(deviceID.uuidString.prefix(8))")
-            guard request == current else { return }
-            guard approved else { pauseAutomaticConnection(); resumePolicy.stop(); return }
+            if !remembersDeviceAuthorization || !deviceAuthorization.allows(scope) {
+                let context = LAContext(); authenticationContext = context
+                let approved = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Подключиться к \(displayName) · \(deviceID.uuidString.prefix(8))")
+                guard request == current, scope == authorizationScope, resumePolicy.foreground,
+                      !Task.isCancelled else { return }
+                guard approved else {
+                    forgetDeviceAuthorization(); pauseAutomaticConnection(); resumePolicy.stop(); return
+                }
+                if remembersDeviceAuthorization { deviceAuthorization.approve(scope) }
+            }
             workspaceMode = profile.tmux_session != nil
             let data: Data
             if workspaceMode {
@@ -444,6 +476,7 @@ final class ConnectionModel: ObservableObject {
         } catch {
             guard request == current else { return }
             self.error = "Подключение не подтверждено на устройстве."
+            forgetDeviceAuthorization()
             pauseAutomaticConnection(); resumePolicy.stop() // Never repeat an authentication prompt after rejection.
         }
     }
@@ -610,7 +643,7 @@ final class ConnectionModel: ObservableObject {
         if handle != 0 { zvyaz_close(handle); handle = 0 }
         monitorBusy = false;hostInformationBusy=false
         history.record("disconnected")
-        if !keepResume { pauseAutomaticConnection(); resumePolicy.stop() }
+        if !keepResume { forgetDeviceAuthorization(); pauseAutomaticConnection(); resumePolicy.stop() }
         status = "disconnected"; tunnels = [:]; closingTerminals = []
         for tab in terminals { tab.state = "disconnected"; tab.controls.pendingPaste = nil; tab.controls.resetModifiers() }
     }

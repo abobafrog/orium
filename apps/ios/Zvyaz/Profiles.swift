@@ -17,6 +17,16 @@ struct ClientProfile: Codable, Sendable {
     var private_key = ""
     var allowed_ports: [UInt16] = []
     var tmux_session: String? = "zvyaz"
+
+    // OS labels learned after SSH authentication are display metadata, not authority.
+    func hasSameAuthorization(as other: ClientProfile) -> Bool {
+        relay.relay_url == other.relay.relay_url && relay.route == other.relay.route &&
+        relay.token == other.relay.token && direct_address == other.direct_address &&
+        relay_fallback == other.relay_fallback && native_linux_monitor == other.native_linux_monitor &&
+        username == other.username && host_fingerprint == other.host_fingerprint &&
+        private_key == other.private_key && allowed_ports == other.allowed_ports &&
+        tmux_session == other.tmux_session
+    }
 }
 struct DeviceIdentity: Codable, Sendable { var private_key: String; var public_key: String }
 

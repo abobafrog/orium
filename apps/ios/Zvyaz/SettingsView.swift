@@ -33,6 +33,12 @@ struct DeviceSettingsView: View {
                     .accessibilityIdentifier("connection.automatic")
                 Text("Автоматически подключаться к этому компьютеру при открытии ORIUM. Доступ подтверждается Face ID или кодом. После ручного отключения подключитесь вручную, чтобы возобновить автоподключение.").font(.caption).foregroundStyle(.secondary)
             }
+            Section("Face ID") {
+                Toggle("Запоминать на 30 минут", isOn: Binding(get: { model.remembersDeviceAuthorization }, set: { model.setRemembersDeviceAuthorization($0) }))
+                    .accessibilityIdentifier("connection.rememberAuthorization")
+                Text("После Face ID или кода ORIUM не спрашивает подтверждение повторно для этого компьютера в течение 30 минут, включая возврат после блокировки телефона. Смена профиля, ручное отключение и перезапуск приложения сбрасывают подтверждение. SSH-ключ компьютера проверяется при каждом подключении.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("Сопряжение") {
                 NavigationLink("QR-сопряжение") { PairingView(model: model) }
                 Text("Приглашение создаётся в ORIUM Host для macOS. Для Linux пока используется отдельный профиль. JSON-профиль не является QR-приглашением.").font(.caption)

@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 python3 scripts/check-build-space.py --path "${CARGO_TARGET_DIR:-target}" --path "${ORIUM_SWIFT_BUILD_PATH:-build/macos-swift}" --path "${ORIUM_MAC_APP_PATH:-build/ORIUM Host.app}"
 # Public artifacts must not embed the builder's home path or personal certificate.
-swift_privacy_args=()
+swift_build_args=(--package-path apps/macos -c release)
 if [ "${ORIUM_PUBLIC_BUILD:-0}" = "1" ]; then
     if [ -n "${RUSTFLAGS:-}" ]; then
         echo "Public builds require RUSTFLAGS unset; use CARGO_ENCODED_RUSTFLAGS for extra flags." >&2
@@ -11,7 +11,7 @@ if [ "${ORIUM_PUBLIC_BUILD:-0}" = "1" ]; then
     fi
     export CARGO_ENCODED_RUSTFLAGS="${CARGO_ENCODED_RUSTFLAGS:+$CARGO_ENCODED_RUSTFLAGS$'\x1f'}--remap-path-prefix=$HOME=/build/user"
     export ORIUM_CODESIGN_IDENTITY=-
-    swift_privacy_args=(-Xswiftc -file-prefix-map -Xswiftc "$HOME=/build/user"
+    swift_build_args+=(-Xswiftc -file-prefix-map -Xswiftc "$HOME=/build/user"
                         -Xswiftc -debug-prefix-map -Xswiftc "$HOME=/build/user"
                         -Xcc "-ffile-prefix-map=$HOME=/build/user"
                         -Xcc "-fdebug-prefix-map=$HOME=/build/user")
@@ -21,7 +21,7 @@ cargo build --locked --release -p zvyaz-mac-agent -p zvyaz-core --bin zvyaz-mac-
 cargo build --locked --release -p zvyaz-mac-agent --bin orium-host
 cargo build --locked --release -p orium-monitor
 swift_build_path="${ORIUM_SWIFT_BUILD_PATH:-build/macos-swift}"
-swift build --package-path apps/macos -c release --scratch-path "$swift_build_path" "${swift_privacy_args[@]}"
+swift build "${swift_build_args[@]}" --scratch-path "$swift_build_path"
 app="${ORIUM_MAC_APP_PATH:-build/ORIUM Host.app}"
 signing_identity="${ORIUM_CODESIGN_IDENTITY:--}"
 if [ "$signing_identity" = "-" ] && [ -z "${ORIUM_CODESIGN_IDENTITY+x}" ]; then

@@ -6,6 +6,34 @@ import ActivityKit
 @testable import Zvyaz
 
 final class StatusObservationTests: XCTestCase {
+    func testDeviceAuthorizationExpiresWithoutSlidingAndNeverCrossesProfiles() {
+        let now = ContinuousClock.now
+        let first = UUID(), other = UUID()
+        var lease = DeviceAuthorizationLease()
+        XCTAssertFalse(lease.allows(first, at: now))
+        lease.approve(first, at: now)
+        XCTAssertTrue(lease.allows(first, at: now.advanced(by: .seconds(60))))
+        XCTAssertFalse(lease.allows(other, at: now))
+        XCTAssertTrue(lease.allows(first, at: now.advanced(by: .seconds(1799))))
+        XCTAssertFalse(lease.allows(first, at: now.advanced(by: .seconds(1800))))
+        lease.invalidate()
+        XCTAssertFalse(lease.allows(first, at: now))
+        XCTAssertFalse(DeviceAuthorizationLease().allows(first, at: now))
+    }
+
+    @MainActor
+    func testRememberDeviceAuthorizationPreferenceIsScopedAndCanBeDisabled() {
+        let id = UUID()
+        let key = "device.\(id.uuidString.lowercased()).connection.rememberAuthorization"
+        defer { UserDefaults.standard.removeObject(forKey: key) }
+        let model = ConnectionModel(deviceID: id, legacyStorage: false)
+        XCTAssertTrue(model.remembersDeviceAuthorization)
+        model.setRemembersDeviceAuthorization(false)
+        XCTAssertFalse(model.remembersDeviceAuthorization)
+        XCTAssertFalse(ConnectionModel(deviceID: id, legacyStorage: false).remembersDeviceAuthorization)
+        XCTAssertTrue(ConnectionModel(deviceID: UUID(), legacyStorage: false).remembersDeviceAuthorization)
+    }
+
     func testWidgetFreshnessAndBoundedData() throws {
         let now=Date()
         let value=ConnectionWidgetSnapshot(name:"Fixture Mac",phase:"connected",confirmedAt:now)

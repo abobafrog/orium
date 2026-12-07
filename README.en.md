@@ -107,7 +107,7 @@ crates/cli/         interactive reference client
 scripts/            build, local installers, verification
 ```
 
-Host-side monitoring history is opt-in. The shared collector bounds subscribers and drops slow consumers. iOS closes sockets in the background. tmux preserves the process; a new connection repeats pinning and authentication and never replays buffered input.
+Host-side monitoring history is opt-in. The shared collector bounds subscribers and drops slow consumers. iOS closes sockets in the background. A successful Face ID/passcode approval can be remembered in memory for 30 minutes for the same profile, including phone lock; Stop, profile changes and app restart revoke it. tmux preserves the process; a new connection repeats pinning and authentication and never replays buffered input.
 
 [Architecture details](ARCHITECTURE.md) · [Threat model](SECURITY.md) · [Networking limits](docs/NETWORKING.md)
 

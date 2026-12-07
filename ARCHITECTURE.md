@@ -28,7 +28,7 @@ Helper принимает только numeric loopback SSH target. Он не п
 
 Rust actor владеет SSH, PTY и forwarding. Control messages, output buffers, channels и listeners ограничены. Epoch/generation не дают старому событию или вводу попасть в новую сессию. При отзыве/отмене прерывается и заблокированная передача. Ограничения протокола проверяются перед выделением памяти.
 
-В фоне iOS закрывает сеть и listeners. tmux сохраняет remote process, а не SSH socket. Переподключение повторяет host pin, аутентификацию и создание каналов; offline input не воспроизводится. Browser local port/state после reconnect могут измениться.
+В фоне iOS закрывает сеть и listeners. tmux сохраняет remote process, а не SSH socket. Переподключение повторяет SSH host pin, public-key authentication и создание каналов; offline input не воспроизводится. Успешный Face ID/код приложения можно запоминать на 30 минут в RAM для того же профиля; окно фиксировано, включает блокировку/сон и сбрасывается Stop/сменой профиля/новым процессом. Настройка описана в SECURITY. Browser local port/state после reconnect могут измениться.
 
 Relay связывает две роли одного route и пересылает ограниченные binary frames. Разрыв одной стороны закрывает пару; generation защищает новую пару от cleanup старой. Revoke проверяется независимо от передачи. Relay credentials и SSH credentials имеют разные полномочия: отзыв route не заменяет отзыв SSH key на endpoint.
 

@@ -261,6 +261,37 @@ final class ZvyazUITests: XCTestCase {
         #endif
     }
     @MainActor
+    func testThirtyMinuteFaceIDPreferencePersistsOnSimulator() throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("Never change physical-device authentication preferences from a UI test.")
+        #else
+        let app = XCUIApplication(); app.launch()
+        XCTAssertTrue(app.buttons["connection.toggle"].waitForExistence(timeout: 10))
+        openDeviceSettings(app)
+        let toggle = app.switches["connection.rememberAuthorization"]
+        for _ in 0..<6 {
+            if toggle.isHittable && toggle.frame.maxY < app.windows.firstMatch.frame.maxY - 100 { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(toggle.exists)
+        let initial = toggle.value as? String
+        XCTAssertNotNil(initial)
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in (toggle.value as? String) != initial }, object: toggle)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
+        app.terminate(); app.launch(); openDeviceSettings(app)
+        let restored = app.switches["connection.rememberAuthorization"]
+        for _ in 0..<6 {
+            if restored.isHittable && restored.frame.maxY < app.windows.firstMatch.frame.maxY - 100 { break }
+            app.swipeUp()
+        }
+        XCTAssertNotEqual(restored.value as? String, initial)
+        restored.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        snapshot(app, "face-id-thirty-minutes")
+        #endif
+    }
+
+    @MainActor
     func testAutoConnectionPreferenceOnUnconfiguredSimulator() throws {
         #if !targetEnvironment(simulator)
         throw XCTSkip("Opt-in test must never change physical device preferences.")

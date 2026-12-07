@@ -1,7 +1,7 @@
 import Foundation
 
-// One visible device-owner prompt at a time; no timer, cached approval or
-// implicit authorization of a different computer. Pending requests are bounded.
+// One visible device-owner prompt at a time. Any recent approval belongs to
+// a separate per-profile lease; this queue never grants authority. Waiters are bounded.
 @MainActor enum DeviceAuthenticationQueue {
     private struct Waiter {let id:UUID;let continuation:CheckedContinuation<Bool,Never>}
     private static var owner:UUID?

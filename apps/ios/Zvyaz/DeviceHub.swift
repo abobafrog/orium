@@ -58,8 +58,13 @@ struct DeviceRegistry:Codable {
     }
     func select(_ id:UUID) {
         guard registry.devices.contains(where:{$0.id==id}) else {return}
+        guard registry.selected != id else { return }
         var updated=registry;updated.selected=id
-        do {try persist(updated);registry=updated}catch{self.error="Не удалось сохранить выбранное устройство."}
+        do {
+            try persist(updated)
+            models.values.forEach { $0.forgetDeviceAuthorization() }
+            registry=updated
+        }catch{self.error="Не удалось сохранить выбранное устройство."}
     }
     func add(name:String,group:String) {
         guard registry.devices.count<8 else {error="Можно сохранить до 8 устройств; одновременно подключить до 4.";return}
@@ -67,7 +72,11 @@ struct DeviceRegistry:Codable {
         let record=DeviceRecord(id:UUID(),name:name.trimmingCharacters(in:.whitespacesAndNewlines),group:group.trimmingCharacters(in:.whitespacesAndNewlines),legacyStorage:false)
         guard record.valid else {error="Укажите имя до 120 байт и группу до 64 байт без управляющих символов.";return}
         updated.devices.append(record);updated.selected=record.id
-        do {try persist(updated);registry=updated;error=nil}catch{self.error="Не удалось сохранить новое устройство."}
+        do {
+            try persist(updated)
+            models.values.forEach { $0.forgetDeviceAuthorization() }
+            registry=updated;error=nil
+        }catch{self.error="Не удалось сохранить новое устройство."}
     }
     func rename(_ record:DeviceRecord,name:String,group:String) {
         guard let index=registry.devices.firstIndex(where:{$0.id==record.id}) else{return}

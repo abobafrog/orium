@@ -56,3 +56,11 @@ python3 scripts/check-public-tree.py
 - Alpha.20261207.3: macOS public build, ad-hoc подписи всех executables и app проверены; текущий home path отсутствует во всех 14 app files. Read-only DMG verification и offline install в отдельную локальную папку прошли; приложение не запускалось.
 - Linux и Windows artifacts собраны в GitHub Actions из exact public source revision, SOURCE_REVISION/Cargo.lock/SHA256 сверены. Windows install build ID совпадает с версией пакета; runtime на Windows не запускался.
 - Для документации отдельный workflow проверяет Markdown links, безопасные SVG, signing hygiene и dataset.
+
+## Face ID: окно 30 минут
+
+Новая per-profile policy использует in-memory approval и ContinuousClock. Локальные policy checks прошли: отсутствие разрешения до Face ID, разные scope, точное истечение 1800 секунд, отсутствие sliding extension, отзыв, новый process state и все поля authority профиля. Метаданные host OS исключены из authority. Resume policy и bootstrap import compatibility также прошли.
+
+macOS app build прошёл; Swift package: 9 tests executed, 1 explicitly skipped, 0 failures. iOS Simulator build и signed iphoneos build 3 прошли. Первый Simulator прогон: 26 tests, 24 passed, 2 failed (WebKit process signal kill и UI test tap по частично видимому switch). UI test исправлен: прокрутка до полного появления switch. Targeted повтор WebKit + двух auth unit checks + UI persistence: 4/4 passed, 0 failures. Остальные 22 test cases не повторялись после изменения только UI test scroll.
+
+На физический iPhone обновление пока не установлено: доступна только запись Simulator, а известный physical device unavailable. Попытка installation в Simulator через device CLI отклонена по platform mismatch и не меняла телефон. Полная физическая проверка Face ID → lock/background → resume, expiry, Stop, смены профиля и rejection остаётся pending. Успех сборки и ускоренный clock-policy test не выдаются за 30-минутную приёмку на устройстве.
