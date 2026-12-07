@@ -34,13 +34,16 @@ function Invoke-BoundedHost {
         [void]$process.Start()
         $readOutput = $process.StandardOutput.ReadToEndAsync()
         $readError = $process.StandardError.ReadToEndAsync()
-        $process.StandardInput.Write($InputText)
+        # .NET Framework's StreamWriter can emit a BOM. The CLI protocol is raw UTF-8.
+        $stdinBytes = ([Text.UTF8Encoding]::new($false)).GetBytes($InputText)
+        $process.StandardInput.BaseStream.Write($stdinBytes,0,$stdinBytes.Length)
+        $process.StandardInput.BaseStream.Flush()
         $process.StandardInput.Close()
         if (-not $process.WaitForExit(15000)) { $process.Kill(); throw 'Host command timeout.' }
         $stdout = $readOutput.GetAwaiter().GetResult()
         $stderr = $readError.GetAwaiter().GetResult()
         if ($stdout.Length -gt 8192 -or $stderr.Length -gt 8192) { throw 'Host output exceeds test bound.' }
-        return [PSCustomObject]@{ code = $process.ExitCode; stdout = $stdout }
+        return [PSCustomObject]@{ code = $process.ExitCode; stdout = $stdout; stderr = $stderr }
     } finally { $process.Dispose() }
 }
 function Assert-True {
@@ -87,7 +90,7 @@ try {
     # Keyless loopback-only test profile. We only validate/protect it; never run it.
     $fixtureProfileJson = '{"version":1,"ssh":"127.0.0.1:22","lan":"127.0.0.1:19231"}'
     $import = Invoke-BoundedHost $binary @('profile-import','-') $fixtureProfileJson
-    Assert-True ($import.code -eq 0) 'Profile import failed.'
+    Assert-True ($import.code -eq 0) ('Profile import failed with exit ' + $import.code + ': ' + $import.stderr)
     $check = Invoke-BoundedHost $binary @('profile-check')
     Assert-True ($check.code -eq 0) 'Protected profile load failed.'
     $protectedPath = Join-Path $env:LOCALAPPDATA 'ORIUM/credentials/host.dpapi'
