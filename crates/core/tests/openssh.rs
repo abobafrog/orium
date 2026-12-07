@@ -607,6 +607,13 @@ async fn check_native_monitor(config: &ClientConfig) -> Result<()> {
             anyhow::ensure!(page.after_pid==after && page.processes.len()<=50,"page identity/size changed in transit");
             if let Some(next)=page.next_pid {after=next;}else{break;}
         }
+        tx.send(Input::MemoryProcesses{}).await?;
+        loop {
+            if let Event::NativeProcesses{text}=output.recv().await.context("memory review ended")? {
+                let inventory:orium_monitor::MemoryProcessInventory=serde_json::from_str(&text).context("memory review through pinned SSH")?;
+                inventory.validate()?;break;
+            }
+        }
         tx.send(Input::HostInformation).await?;
         loop {
             if let Event::HostInformation{text}=output.recv().await.context("host metadata ended")? {
@@ -616,7 +623,7 @@ async fn check_native_monitor(config: &ClientConfig) -> Result<()> {
                 break;
             }
         }
-        eprintln!("native monitor: real Mach samples, cancellation, PID pages and host metadata through pinned OpenSSH/relay passed");
+        eprintln!("native monitor: real Mach samples, cancellation, PID pages, RSS review and host metadata through pinned OpenSSH/relay passed");
         anyhow::Ok(())
     }).await;
     stop.cancel();

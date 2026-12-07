@@ -49,7 +49,7 @@ ORIUM has three parts: the **workspace** on the phone, the **Host** on your comp
 | Web projects | Explicit loopback-port forwarding, WKWebView, local project names | localhost tested on iPhone; HMR/CORS compatibility depends on the project |
 | Monitoring | Shared Rust collector, CPU/RAM, processes, disks, network and OS-dependent metrics | Basic live metrics tested on iPhone; OS capabilities differ |
 | History and alerts | SQLite schema 2, charts, export, local rules and events | Latest history/rules tested locally; full device acceptance pending |
-| Processes | Native macOS process inventory and confirmed audit-token termination | Local checks; destructive actions require a separate UI confirmation |
+| Processes and memory | Native inventory, top RAM review and confirmed termination; Happ and connection components are protected | Local checks; destructive actions require a separate UI confirmation |
 | Git | Read-only status, history, branches and bounded reports through a helper | Basic reading tested on iPhone; complete diff matrix pending |
 | Developer tools | Port inspector, HTTP Doctor, Pocket DevTools, Docker inventory, quick commands | Implemented with local checks; full device matrix pending |
 | Mac screen | One-shot bounded JPEG preview with explicit macOS permission | Tested on iPhone; no video stream or pointer control |

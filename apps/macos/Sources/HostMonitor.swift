@@ -79,16 +79,22 @@ final class HostMonitor: ObservableObject {
     }
     func loadProcesses(after:UInt32=0) async {
         guard installed, !processBusy else {return};processBusy = true;defer {processBusy = false}
-        let binary = self.binary
         do {
-            let data = try await Task.detached { () throws -> Data in
-                let process = Process();let pipe = Pipe();process.executableURL = binary;process.arguments = ["processes-page",String(after)];process.standardOutput = pipe;process.standardError = FileHandle.nullDevice
-                try process.run();let data = try pipe.fileHandleForReading.readToEnd() ?? Data();process.waitUntilExit()
-                guard data.count <= 32768,process.terminationStatus == 0 else {throw CocoaError(.fileReadCorruptFile)};return data
-            }.value
+            let data = try await query(["processes-page",String(after)])
             let inventory = try JSONDecoder().decode(NativeProcessInventory.self,from:data)
             guard inventory.version == 1, inventory.processes.count <= 128 else {throw CocoaError(.fileReadCorruptFile)};nativeProcesses = inventory
         } catch {self.error = "Не удалось получить нативные процессы."}
+    }
+    func loadMemoryProcesses() async {
+        guard installed, !processBusy else { return }
+        processBusy = true; controlMessage = nil; nativeProcesses = nil
+        defer { processBusy = false }
+        do {
+            let data = try await query(["processes-memory"])
+            let inventory = try JSONDecoder().decode(NativeProcessInventory.self, from: data)
+            guard inventory.isMemoryReview else { throw CocoaError(.fileReadCorruptFile) }
+            nativeProcesses = inventory
+        } catch { controlMessage = "Не удалось получить список памяти. Обновите компонент мониторинга." }
     }
     func saveRules() {
         do {
@@ -117,13 +123,7 @@ final class HostMonitor: ObservableObject {
         catch {self.error="Не удалось запросить разрешение уведомлений."}
     }
     private func query(_ arguments:[String],limit:Int=32768) async throws -> Data {
-        let binary=self.binary
-        return try await Task.detached {
-            let process=Process();let pipe=Pipe();process.executableURL=binary;process.arguments=arguments;process.standardOutput=pipe;process.standardError=FileHandle.nullDevice
-            try process.run();var data=Data()
-            while let chunk=try pipe.fileHandleForReading.read(upToCount:4096),!chunk.isEmpty {guard data.count+chunk.count<=limit else {process.terminate();throw CocoaError(.fileReadCorruptFile)};data.append(chunk)}
-            process.waitUntilExit();guard process.terminationStatus==0 else {throw CocoaError(.fileReadCorruptFile)};return data
-        }.value
+        try await monitorQuery(binary:binary,arguments:arguments,limit:limit)
     }
     func loadEvents(notify:Bool=false) async {
         let source=epoch
@@ -150,7 +150,7 @@ final class HostMonitor: ObservableObject {
         catch {self.error="Не удалось загрузить показатель истории."}
     }
     func terminateProcess(_ process:NativeProcess) async {
-        guard !processBusy,let inventory=nativeProcesses,Date().timeIntervalSince(inventory.date)<60,inventory.processes.contains(where:{$0.id==process.id}) else {controlMessage="Подтверждение устарело; обновите список.";return};processBusy=true;defer {processBusy=false}
+        guard !processBusy,let inventory=nativeProcesses,abs(Date().timeIntervalSince(inventory.date))<60,inventory.protected_pids?.contains(process.pid) != true,inventory.processes.contains(where:{$0.id==process.id}) else {controlMessage="Подтверждение устарело; обновите список.";return};processBusy=true;defer {processBusy=false}
         do {let result=try JSONSerialization.jsonObject(with:await query(["terminate",String(process.pid),String(process.start_time_us)])) as? [String:Any];controlMessage=result?["success"] as? Bool == true ? "SIGTERM отправлен подтверждённому экземпляру процесса." : "Действие отклонено политикой или macOS. Привилегии не повышались."}
         catch {controlMessage="Не удалось запросить завершение процесса."}
     }
@@ -272,12 +272,14 @@ struct HostMonitorView: View {
     @State private var sampleMode="live"
     @State private var selectedProcess:NativeProcess?
     @State private var confirmTerminate=false
+    @State private var showMemoryCleanup=false
+    @State private var cleanupConsent=UUID()
     var body: some View {
         VStack(alignment:.leading,spacing:20) {
             if !monitor.installed {Text("Сборщик устанавливается в личный каталог ORIUM. Системные службы и настройки не изменяются.");Button("Установить компонент мониторинга") {monitor.install();monitor.observe(true)}}
             else {
                 Picker("Обновление",selection:$sampleMode){Text("Live 2 с").tag("live");Text("Экономия 8 с").tag("home");Text("Emergency 60 с").tag("emergency")}.pickerStyle(.segmented).onChange(of:sampleMode){mode in monitor.setSampleMode(mode)}
-                SystemMetricsPanel(samples:monitor.samples,live:monitor.error == nil && (monitor.samples.last.map{Date().timeIntervalSince($0.date)<(sampleMode == "emergency" ? 75 : 20)} ?? false))
+                SystemMetricsPanel(samples:monitor.samples,live:monitor.error == nil && (monitor.samples.last.map{Date().timeIntervalSince($0.date)<(sampleMode == "emergency" ? 75 : 20)} ?? false),onMemoryCleanup:{cleanupConsent=UUID();showMemoryCleanup=true})
                 Divider()
                 Text("Процессы аккаунта").font(.headline)
                 Button(monitor.processBusy ? "Получение…" : "Загрузить нативные процессы"){Task {await monitor.loadProcesses()}}.disabled(monitor.processBusy)
@@ -308,6 +310,13 @@ struct HostMonitorView: View {
             }
             if let error = monitor.error {Text(error).foregroundStyle(.orange)}
         }.onAppear {monitor.observe(true)}.onDisappear {monitor.observe(false)}
+        .sheet(isPresented:$showMemoryCleanup) {
+            MemoryRecoveryPanel(inventory:monitor.nativeProcesses,connected:monitor.installed,busy:monitor.processBusy,
+                consent:cleanupConsent,message:monitor.controlMessage,
+                onRefresh:{cleanupConsent=UUID();Task{await monitor.loadMemoryProcesses()}},
+                onTerminate:{process,consent in guard consent==cleanupConsent else{return};Task{await monitor.terminateProcess(process)}})
+                .frame(minWidth:520,minHeight:520).task {await monitor.loadMemoryProcesses()}
+        }
         .confirmationDialog("Отправить SIGTERM \(selectedProcess?.name ?? "") (PID \(selectedProcess?.pid ?? 0))? Несохранённые данные могут быть потеряны.",isPresented:$confirmTerminate,titleVisibility:.visible){Button("Завершить процесс",role:.destructive){if let process=selectedProcess {Task {await monitor.terminateProcess(process)}}}}
         .confirmationDialog("Удалить сохранённую историю мониторинга и события правил?",isPresented:$confirmClear){Button("Удалить историю",role:.destructive){Task {await monitor.clear()}}}
     }

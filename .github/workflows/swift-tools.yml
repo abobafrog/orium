@@ -63,3 +63,5 @@ jobs:
           .build/policies/resume
           swiftc -warnings-as-errors apps/ios/Zvyaz/AutoConnectionPolicy.swift tests/auto-connection.swift -o .build/policies/automatic
           .build/policies/automatic
+          swiftc -warnings-as-errors apps/macos/Sources/MonitorQuery.swift tests/monitor-query.swift -o .build/policies/monitor-query
+          .build/policies/monitor-query

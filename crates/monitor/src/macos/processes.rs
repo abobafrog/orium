@@ -157,6 +157,37 @@ pub fn inventory() -> Result<ProcessInventory> {
     })
 }
 
+pub fn memory_inventory() -> Result<crate::MemoryProcessInventory> {
+    let (mut current, truncated) = sample(0)?;
+    current.sort_by(|a, b| {
+        b.metric
+            .rss_bytes
+            .cmp(&a.metric.rss_bytes)
+            .then_with(|| a.metric.pid.cmp(&b.metric.pid))
+    });
+    let observed = current.len();
+    current.truncate(50);
+    let protected_pids = current
+        .iter()
+        .filter(|row| super::control::protected_for_review(row.metric.pid))
+        .map(|row| row.metric.pid)
+        .collect();
+    let inventory = crate::MemoryProcessInventory {
+        version: 1,
+        timestamp_ms: SystemTime::now()
+            .duration_since(UNIX_EPOCH)?
+            .as_millis()
+            .try_into()?,
+        observed_processes: observed as u32,
+        truncated: truncated || observed > 50,
+        processes: current.into_iter().map(|row| row.metric).collect(),
+        sort_order: "rss".into(),
+        protected_pids,
+    };
+    inventory.validate()?;
+    Ok(inventory)
+}
+
 pub fn page(after_pid: u32) -> Result<crate::ProcessPage> {
     let (current, truncated) = sample(after_pid)?;
     let observed = current.len();
@@ -187,6 +218,23 @@ pub fn page(after_pid: u32) -> Result<crate::ProcessPage> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn memory_review_is_bounded_sorted_and_only_advisory() -> Result<()> {
+        let result = memory_inventory()?;
+        result.validate()?;
+        let bytes = serde_json::to_vec(&result)?;
+        ensure!(bytes.len() <= 32768, "memory review output too large");
+        let roundtrip: crate::MemoryProcessInventory = serde_json::from_slice(&bytes)?;
+        roundtrip.validate()?;
+        ensure!(
+            super::super::control::protected_for_review(std::process::id()),
+            "collector not protected"
+        );
+        let mut bad = roundtrip;
+        bad.protected_pids = vec![u32::MAX];
+        ensure!(bad.validate().is_err(), "unknown protected PID accepted");
+        Ok(())
+    }
     #[test]
     fn cursor_pages_cover_real_current_process_without_reusing_cursor() -> Result<()> {
         let mut after = 0;

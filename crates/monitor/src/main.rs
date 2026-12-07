@@ -16,6 +16,11 @@ fn run() -> Result<()> {
         );
         return Ok(());
     }
+    if command == "processes-memory" && args.len() == 1 {
+        let inventory = orium_monitor::macos::processes::memory_inventory()?;
+        println!("{}", serde_json::to_string(&inventory)?);
+        return Ok(());
+    }
     if command == "processes-page" && args.len() == 2 {
         let page = orium_monitor::macos::processes::page(args[1].parse()?)?;
         println!("{}", serde_json::to_string(&page)?);

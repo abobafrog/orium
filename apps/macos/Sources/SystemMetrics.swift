@@ -40,6 +40,7 @@ struct SystemMetrics: Decodable, Identifiable {
 struct SystemMetricsPanel: View {
     let samples: [SystemMetrics]
     let live: Bool
+    var onMemoryCleanup: (() -> Void)? = nil
     @State private var section="overview"
     @State private var selected: Date?
     @State private var selectedInterface = ""
@@ -81,7 +82,7 @@ struct SystemMetricsPanel: View {
                     }.chartYScale(domain: 0...100).frame(height: 110).accessibilityLabel("Загрузка отдельных ядер")
                 } else if section=="cpu" { Text("Для CPU требуется второй успешный замер.").foregroundStyle(.secondary) }
                 if let memory = current.memory,section=="memory" {
-                    NativeMemoryPanel(memory:memory,samples:samples,live:live)
+                    NativeMemoryPanel(memory:memory,samples:samples,live:live,onMemoryCleanup:onMemoryCleanup)
                 }
                 if section=="overview",let memory=current.memory {
                     Button{section="memory"}label:{HStack(spacing:14){Image(systemName:"memorychip").font(.title2).foregroundStyle(.purple);VStack(alignment:.leading,spacing:5){Text("Память Mac").font(.headline);Text("RAM \(ByteCountFormatter.string(fromByteCount:Int64(clamping:memory.total_bytes),countStyle:.binary)) · подробности и графики").font(.caption).foregroundStyle(.secondary)};Spacer();Image(systemName:"chevron.right").font(.caption)}.padding(18).background(Color.purple.opacity(0.045),in:RoundedRectangle(cornerRadius:20))}.buttonStyle(.plain)
@@ -279,6 +280,7 @@ struct NativeMemoryPanel:View {
     let memory:SystemMetrics.Memory
     let samples:[SystemMetrics]
     let live:Bool
+    var onMemoryCleanup: (() -> Void)? = nil
     @State private var metric="available"
     @State private var point:Date?
     @State private var explanation=false
@@ -294,6 +296,10 @@ struct NativeMemoryPanel:View {
                 VStack(alignment:.leading,spacing:20){ring;overview}
             }
             HStack(spacing:8){Circle().fill(live ? pressure.1:Color.secondary).frame(width:7,height:7);Text("Давление памяти").foregroundStyle(.secondary);Spacer();Text(pressure.0).foregroundStyle(live ? pressure.1:Color.secondary).fontWeight(.medium)}.font(.caption)
+            if let onMemoryCleanup {
+                Button(action:onMemoryCleanup){Label("Освободить память",systemImage:"memorychip")}
+                    .buttonStyle(.bordered).disabled(!live).accessibilityIdentifier("memory.cleanup")
+            }
             if memory.pressure==nil {Text("Система ещё не передала событие давления памяти. Состояние не оценивается по свободной RAM.").font(.caption2).foregroundStyle(.secondary)}
             VStack(alignment:.leading,spacing:12) {
                 HStack{Text("История этого подключения").font(.subheadline.weight(.semibold));Spacer();Image(systemName:"chart.xyaxis.line").foregroundStyle(.purple)}

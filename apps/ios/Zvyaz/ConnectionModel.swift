@@ -95,7 +95,7 @@ final class ConnectionModel: ObservableObject {
     func loadMonitorEvents(){guard connected,workspaceMode,!monitorEventsBusy else{return};monitorEventsBusy=true;monitorEventsError=nil;submit(["type":"native_events"])}
     func loadSeries(_ key:String,_ range:String){guard connected,workspaceMode,!metricSeriesBusy,["hour","day","week","month"].contains(range) else{return};metricSeries=[];metricSeriesKey=key;metricSeriesRange=range;metricSeriesError=nil;metricSeriesBusy=true;submit(["type":"metric_series","metric":key,"range":range])}
     func terminateProcess(_ process:NativeProcess,consent:UUID) {
-        guard connected,workspaceMode,!nativeProcessBusy,consent==processConsentEpoch,nativeProcesses?.processes.contains(where:{$0.id==process.id})==true,let date=nativeProcesses?.date,Date().timeIntervalSince(date)<60 else {processControlMessage="Подтверждение устарело. Обновите список процессов.";return}
+        guard connected,workspaceMode,!nativeProcessBusy,consent==processConsentEpoch,nativeProcesses?.protected_pids?.contains(process.pid) != true,nativeProcesses?.processes.contains(where:{$0.id==process.id})==true,let date=nativeProcesses?.date,abs(Date().timeIntervalSince(date))<60 else {processControlMessage="Подтверждение устарело. Обновите список процессов.";return}
         nativeProcessBusy=true;processControlMessage=nil;submit(["type":"terminate_process","pid":process.pid,"start_time_us":process.start_time_us])
     }
     @Published var nativeProcesses: NativeProcessInventory?
@@ -105,6 +105,12 @@ final class ConnectionModel: ObservableObject {
         guard connected, workspaceMode, !nativeProcessBusy else {return}
         nativeProcessBusy = true;nativeProcessError = nil
         submit(["type":"native_processes","after_pid":after])
+    }
+    func inspectMemoryProcesses() {
+        guard connected, workspaceMode, hasNativeMacTools, !nativeProcessBusy else { return }
+        nativeProcessBusy = true; nativeProcessError = nil; processControlMessage = nil
+        nativeProcesses = nil; processConsentEpoch = UUID()
+        submit(["type":"memory_processes"])
     }
     @Published private(set) var hostInformation:HostInformation?
     @Published private(set) var hostInformationDate:Date?

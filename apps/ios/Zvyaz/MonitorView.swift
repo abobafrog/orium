@@ -3,6 +3,7 @@ import SwiftUI
 struct MonitorView: View {
     @ObservedObject var model: ConnectionModel
     @AppStorage("orium.monitor.mode") private var sampleMode="auto"
+    @State private var showMemoryCleanup = false
     @State private var historyRange = "hour"
     @Environment(\.scenePhase) private var scenePhase
     var body: some View {
@@ -17,7 +18,7 @@ struct MonitorView: View {
                 Divider()
                 Picker("Режим сбора",selection:$sampleMode){Text("Авто").tag("auto");Text("Live").tag("live");Text("Экономия").tag("home");Text("Emergency").tag("emergency")}.pickerStyle(.segmented)
                 Text("Авто: 2 с, при высоком RTT — 15 с. Экономия: 8 с. Emergency: 60 с и основные показатели. При включённой истории замеры SQLite сохраняются отдельно каждые 30 с.").font(.caption).foregroundStyle(.secondary)
-                SystemMetricsPanel(samples: model.systemSamples, live: model.connected && scenePhase == .active && model.systemMonitorError == nil && (model.systemSamples.last.map { Date().timeIntervalSince($0.date) < (sampleMode == "emergency" ? 75 : 30) } ?? false))
+                SystemMetricsPanel(samples: model.systemSamples, live: model.connected && scenePhase == .active && model.systemMonitorError == nil && (model.systemSamples.last.map { Date().timeIntervalSince($0.date) < (sampleMode == "emergency" ? 75 : 30) } ?? false), onMemoryCleanup: { showMemoryCleanup = true })
                 if let error = model.systemMonitorError {
                     Text(error).font(.callout).foregroundStyle(.orange)
                     Button("Повторить наблюдение") { model.observeSystem(true) }.disabled(!model.connected)
@@ -57,6 +58,14 @@ struct MonitorView: View {
                 }
             }.padding(20)
         }.navigationTitle("Мониторинг").navigationBarTitleDisplayMode(.inline).background(ZColor.canvas)
+        .sheet(isPresented: $showMemoryCleanup) {
+            MemoryRecoveryPanel(inventory: model.nativeProcesses, connected: model.connected && scenePhase == .active,
+                busy: model.nativeProcessBusy, consent: model.processConsentEpoch,
+                message: model.nativeProcessError ?? model.processControlMessage,
+                onRefresh: { model.inspectMemoryProcesses() },
+                onTerminate: { process, consent in model.terminateProcess(process, consent: consent) })
+                .task { model.inspectMemoryProcesses() }
+        }
         .onAppear { model.setSystemMonitorMode(sampleMode);model.observeSystem(scenePhase == .active) }
         .onChange(of:sampleMode){_,mode in model.setSystemMonitorMode(mode)}
         .onDisappear { model.observeSystem(false) }

@@ -114,6 +114,7 @@ enum NativeQuery {
     Platform,
     HostInformation,
     Processes(Option<u32>),
+    MemoryProcesses,
     Events,
     Series { range: MetricRange, metric: String },
     Terminate { pid: u32, start: u64 },
@@ -134,6 +135,7 @@ impl NativeQuery {
             Self::Platform => "LC_ALL=C /usr/bin/uname -s".into(),
             Self::HostInformation => format!("{prefix}capabilities"),
             Self::Processes(None) => format!("{prefix}processes"),
+            Self::MemoryProcesses => format!("{prefix}processes-memory"),
             Self::Processes(Some(after)) => format!("{prefix}processes-page {after}"),
             Self::Events => format!("{prefix}events"),
             Self::Series { range, metric } => {
@@ -176,7 +178,7 @@ impl NativeQuery {
                         .unwrap_or_else(|| "{}".to_string()),
                 },
             },
-            Self::Processes(_) => Event::NativeProcesses { text },
+            Self::Processes(_) | Self::MemoryProcesses => Event::NativeProcesses { text },
             Self::Platform => Event::HostPlatform { text },
             Self::HostInformation => Event::HostInformation { text },
             Self::Events => Event::NativeEvents { text },
@@ -260,6 +262,7 @@ pub enum Command {
         #[serde(default)]
         after_pid: Option<u32>,
     },
+    MemoryProcesses {},
     NativeEvents,
     LinuxInspect {
         kind: LinuxTool,
@@ -441,6 +444,7 @@ fn offline(registry: &mut BTreeMap<u8, TerminalSpec>, command: Command) -> Resul
         | Command::MetricSeries { .. }
         | Command::TerminateProcess { .. }
         | Command::NativeProcesses { .. }
+        | Command::MemoryProcesses { .. }
         | Command::InspectProcesses
         | Command::InspectDocker
         | Command::InspectPorts
@@ -754,8 +758,8 @@ async fn active(
                     },
                     Command::GitCancel {request_id} => {if git_stop.as_ref().is_some_and(|(id,_)|*id==request_id) {if let Some((_,stop))=git_stop.take(){stop.cancel();}monitoring=false;}},
                     Command::ScreenPreviewCancel {request_id} => {if screen_stop.as_ref().is_some_and(|(id,_)|*id==request_id) {if let Some((_,stop))=screen_stop.take(){stop.cancel();}monitoring=false;}},
-                    Command::GitInspect {..} | Command::ScreenPreview {..} | Command::LinuxInspect {..} | Command::IdentifyHost | Command::HostInformation | Command::NativeEvents | Command::MetricSeries {..} | Command::TerminateProcess {..} | Command::NativeProcesses { .. } | Command::Monitor | Command::InspectPorts | Command::InspectDocker | Command::InspectProcesses | Command::MetricHistory { .. } => {
-                        let native = match &command {Command::GitInspect{request_id,query}=>Some(NativeQuery::Git(*request_id,query.clone())),Command::ScreenPreview{request_id}=>Some(NativeQuery::ScreenPreview(*request_id)),Command::LinuxInspect{kind}=>Some(NativeQuery::Linux(*kind)),Command::IdentifyHost=>Some(NativeQuery::Platform),Command::HostInformation=>Some(NativeQuery::HostInformation),Command::NativeProcesses { after_pid }=>Some(NativeQuery::Processes(*after_pid)),Command::NativeEvents=>Some(NativeQuery::Events),Command::MetricSeries{range,metric}=>Some(NativeQuery::Series{range:*range,metric:metric.clone()}),Command::TerminateProcess{pid,start_time_us}=>Some(NativeQuery::Terminate{pid:*pid,start:*start_time_us}),_=>None};
+                    Command::GitInspect {..} | Command::ScreenPreview {..} | Command::LinuxInspect {..} | Command::IdentifyHost | Command::HostInformation | Command::NativeEvents | Command::MetricSeries {..} | Command::TerminateProcess {..} | Command::NativeProcesses { .. } | Command::MemoryProcesses { .. } | Command::Monitor | Command::InspectPorts | Command::InspectDocker | Command::InspectProcesses | Command::MetricHistory { .. } => {
+                        let native = match &command {Command::GitInspect{request_id,query}=>Some(NativeQuery::Git(*request_id,query.clone())),Command::ScreenPreview{request_id}=>Some(NativeQuery::ScreenPreview(*request_id)),Command::LinuxInspect{kind}=>Some(NativeQuery::Linux(*kind)),Command::IdentifyHost=>Some(NativeQuery::Platform),Command::HostInformation=>Some(NativeQuery::HostInformation),Command::NativeProcesses { after_pid }=>Some(NativeQuery::Processes(*after_pid)),Command::MemoryProcesses { .. }=>Some(NativeQuery::MemoryProcesses),Command::NativeEvents=>Some(NativeQuery::Events),Command::MetricSeries{range,metric}=>Some(NativeQuery::Series{range:*range,metric:metric.clone()}),Command::TerminateProcess{pid,start_time_us}=>Some(NativeQuery::Terminate{pid:*pid,start:*start_time_us}),_=>None};
                         if let Some(query)=&native&& query.command().is_err(){events.send(query.event("Некорректный запрос.".into())).await?;continue;}
                         let history = if let Command::MetricHistory { range } = command {Some(range)}else{None};
                         let ports = matches!(command, Command::InspectPorts);
@@ -1155,6 +1159,10 @@ async fn snapshot(
         let page: orium_monitor::ProcessPage = serde_json::from_slice(&bytes)?;
         page.validate()?;
     }
+    if matches!(native, Some(NativeQuery::MemoryProcesses)) {
+        let inventory: orium_monitor::MemoryProcessInventory = serde_json::from_slice(&bytes)?;
+        inventory.validate()?;
+    }
     if matches!(native, Some(NativeQuery::HostInformation)) {
         let info: zvyaz_protocol::device::HostInformation = serde_json::from_slice(&bytes)?;
         info.negotiate(
@@ -1181,6 +1189,19 @@ async fn snapshot(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn memory_review_command_is_fixed_and_read_only() {
+        assert!(serde_json::from_str::<super::Command>(r#"{"type":"memory_processes"}"#).is_ok());
+        assert!(
+            serde_json::from_str::<super::Command>(
+                r#"{"type":"memory_processes","command":"kill"}"#
+            )
+            .is_err()
+        );
+        let command = super::NativeQuery::MemoryProcesses.command().unwrap();
+        assert!(command.ends_with("processes-memory"));
+        assert!(!command.contains("terminate"));
+    }
     #[test]
     fn linux_tool_requests_reject_arbitrary_commands_and_paths() {
         assert!(

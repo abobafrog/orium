@@ -39,10 +39,38 @@ fn path(pid: i32) -> Result<String> {
         .ok_or_else(|| anyhow::anyhow!("invalid executable path"))?;
     Ok(std::str::from_utf8(&buffer[..end])?.into())
 }
-fn protected(path: &str) -> bool {
+fn protected_ancestor(path: &str) -> bool {
     let lower = path.to_ascii_lowercase();
     let name = lower.rsplit('/').next().unwrap_or("");
     lower.contains("happ")
+        || lower.contains("/orium host.app/")
+        || lower.contains("/zvyaz.app/")
+        || [
+            "orium-monitor",
+            "orium-host",
+            "zvyazmac",
+            "orium-git",
+            "orium-screen",
+            "zvyaz-mac-agent",
+            "zvyaz-pairing-agent",
+            "sshd",
+            "ssh",
+            "tmux",
+            "sing-box",
+            "xray",
+            "mihomo",
+            "clash",
+            "clash-meta",
+            "happ-tun",
+            "happ-proxy",
+        ]
+        .contains(&name)
+}
+fn protected(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    let name = lower.rsplit('/').next().unwrap_or("");
+    protected_ancestor(path)
+        || lower.contains("happ")
         || lower.contains("/orium host.app/")
         || lower.contains("/zvyaz.app/")
         || lower.starts_with("/system/")
@@ -72,6 +100,54 @@ fn protected(path: &str) -> bool {
         ]
         .contains(&name)
 }
+// Read-only advice for the cleanup UI. Final termination still repeats all
+// identity, UID, ancestry and audit-token checks below; this flag grants no access.
+pub(super) fn protected_for_review(pid: u32) -> bool {
+    if pid <= 1 || pid == std::process::id() {
+        return true;
+    }
+    let Ok(pid) = i32::try_from(pid) else {
+        return true;
+    };
+    let Ok(executable) = path(pid) else {
+        return true;
+    };
+    if protected(&executable) {
+        return true;
+    }
+    let Ok(info) = bsd(pid) else {
+        return true;
+    };
+    let Ok(mut current) = i32::try_from(info.pbi_ppid) else {
+        return true;
+    };
+    for _ in 0..64 {
+        if current <= 1 {
+            return false;
+        }
+        let Ok(executable) = path(current) else {
+            return true;
+        };
+        if protected_ancestor(&executable) {
+            return true;
+        }
+        let Ok(info) = bsd(current) else {
+            return true;
+        };
+        if info.pbi_ppid <= 1 {
+            return false;
+        }
+        if info.pbi_ppid == current as u32 {
+            return true;
+        }
+        let Ok(parent) = i32::try_from(info.pbi_ppid) else {
+            return true;
+        };
+        current = parent;
+    }
+    true
+}
+
 pub fn terminate(pid: u32, start_time_us: u64) -> Result<()> {
     ensure!(pid > 1 && pid != std::process::id(), "protected process");
     let pid = i32::try_from(pid)?;
@@ -97,11 +173,8 @@ pub fn terminate(pid: u32, start_time_us: u64) -> Result<()> {
             break;
         }
         let parent = path(ancestor as i32)?;
-        let lower = parent.to_ascii_lowercase();
         ensure!(
-            !lower.contains("happ")
-                && !lower.contains("/orium host.app/")
-                && !lower.contains("/zvyaz.app/"),
+            !protected_ancestor(&parent),
             "protected application descendant"
         );
         let info = bsd(ancestor as i32)?;
@@ -197,10 +270,21 @@ mod tests {
             "/System/Library/CoreServices/Finder.app/Finder",
             "/usr/sbin/sshd",
             "/opt/homebrew/bin/tmux",
+            "/private/bin/orium-host",
+            "/private/bin/orium-git",
+            "/private/bin/orium-screen",
             "/Applications/ORIUM Host.app/Contents/MacOS/ZvyazMac",
         ] {
             assert!(protected(path));
         }
+        assert!(protected_ancestor(
+            "/Applications/Happ.app/Contents/MacOS/Happ"
+        ));
+        assert!(protected_ancestor("/opt/bin/sing-box"));
+        assert!(
+            !protected_ancestor("/bin/zsh"),
+            "ordinary shell children are individually reviewable"
+        );
         let mut child = std::process::Command::new("/bin/sleep").arg("30").spawn()?;
         let result = terminate(child.id(), 1);
         assert!(result.is_err());

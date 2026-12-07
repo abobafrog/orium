@@ -479,3 +479,40 @@ extension StatusObservationTests {
         XCTAssertNil(GitReport.parse("{\"version\":1,\"kind\":\"status\"}"))
     }
 }
+
+
+extension StatusObservationTests {
+    func testMemoryRecoveryNeedsFreshSortedSnapshotAndProtectsConnectionProcesses() throws {
+        let now=Date()
+        let row:[String:Any]=["pid":42,"name":"fixture","start_time_us":123,"rss_bytes":1024,"state":"sleeping"]
+        var object:[String:Any]=["version":1,"timestamp_ms":UInt64(now.timeIntervalSince1970*1000),"observed_processes":1,"truncated":false,"processes":[row],"sort_order":"rss","protected_pids":[UInt32]()]
+        func decode() throws -> NativeProcessInventory {try JSONDecoder().decode(NativeProcessInventory.self,from:JSONSerialization.data(withJSONObject:object))}
+        var inventory=try decode();let process=try XCTUnwrap(inventory.processes.first)
+        XCTAssertTrue(inventory.permitsMemoryAction(process,at:now))
+        XCTAssertFalse(inventory.permitsMemoryAction(process,at:inventory.date.addingTimeInterval(60)))
+        XCTAssertFalse(inventory.permitsMemoryAction(process,at:inventory.date.addingTimeInterval(-60)))
+        object["protected_pids"]=[42];inventory=try decode()
+        XCTAssertFalse(inventory.permitsMemoryAction(process,at:now))
+        object["protected_pids"]=[99];XCTAssertFalse(try decode().isMemoryReview)
+        object.removeValue(forKey:"sort_order");XCTAssertFalse(try decode().isMemoryReview)
+        object["sort_order"]="rss";object["protected_pids"]=[UInt32]()
+        var larger=row;larger["pid"]=43;larger["rss_bytes"]=2048;object["processes"]=[row,larger]
+        XCTAssertFalse(try decode().isMemoryReview,"A CPU/PID page must never masquerade as top memory")
+    }
+    @MainActor
+    func testOpeningMemoryRecoveryDoesNotTerminateOrInventProcesses() async throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("Isolated presentation fixture belongs only to Simulator test bundle")
+        #else
+        let consent=UUID();var actions=0
+        let root=MemoryRecoveryPanel(inventory:nil,connected:false,busy:false,consent:consent,message:nil,onRefresh:{actions+=1},onTerminate:{_,_ in actions+=1})
+        let controller=UIHostingController(rootView:root.preferredColorScheme(.dark))
+        let scene=try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap{$0 as? UIWindowScene}.first)
+        let window=UIWindow(windowScene:scene);window.rootViewController=controller;window.makeKeyAndVisible()
+        defer {window.isHidden=true;window.rootViewController=nil}
+        try await Task.sleep(for:.milliseconds(500))
+        let attachment=XCTAttachment(image:snapshot(controller.view));attachment.name="memory-recovery-empty-no-action";attachment.lifetime = .keepAlways;add(attachment)
+        XCTAssertEqual(actions,0)
+        #endif
+    }
+}

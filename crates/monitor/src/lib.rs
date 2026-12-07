@@ -112,6 +112,49 @@ pub struct ProcessInventory {
     pub truncated: bool,
     pub processes: Vec<ProcessMetric>,
 }
+/// Bounded RSS ranking for explicit memory-recovery review, never automatic killing.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MemoryProcessInventory {
+    pub version: u8,
+    pub timestamp_ms: u64,
+    pub observed_processes: u32,
+    pub truncated: bool,
+    pub processes: Vec<ProcessMetric>,
+    pub sort_order: String,
+    pub protected_pids: Vec<u32>,
+}
+impl MemoryProcessInventory {
+    pub fn validate(&self) -> anyhow::Result<()> {
+        anyhow::ensure!(
+            self.sort_order == "rss" && self.processes.len() <= 50,
+            "invalid memory ranking"
+        );
+        anyhow::ensure!(
+            self.processes
+                .windows(2)
+                .all(|p| p[0].rss_bytes >= p[1].rss_bytes),
+            "unordered memory ranking"
+        );
+        let ids: std::collections::BTreeSet<_> = self.processes.iter().map(|p| p.pid).collect();
+        let protected: std::collections::BTreeSet<_> =
+            self.protected_pids.iter().copied().collect();
+        anyhow::ensure!(
+            ids.len() == self.processes.len()
+                && protected.len() == self.protected_pids.len()
+                && protected.is_subset(&ids),
+            "invalid protected identities"
+        );
+        ProcessInventory {
+            version: self.version,
+            timestamp_ms: self.timestamp_ms,
+            observed_processes: self.observed_processes,
+            truncated: self.truncated,
+            processes: self.processes.clone(),
+        }
+        .validate()
+    }
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProcessPage {
@@ -379,6 +422,45 @@ pub mod macos;
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn memory_review_rejects_unsorted_duplicate_and_unknown_protected_pids() {
+        let row = ProcessMetric {
+            pid: 10,
+            name: "fixture".into(),
+            start_time_us: 1,
+            cpu_percent: None,
+            rss_bytes: 1024,
+            threads: None,
+            uptime_seconds: None,
+            state: "sleeping".into(),
+        };
+        let mut inventory = MemoryProcessInventory {
+            version: 1,
+            timestamp_ms: 1,
+            observed_processes: 1,
+            truncated: false,
+            processes: vec![row.clone()],
+            sort_order: "rss".into(),
+            protected_pids: vec![10],
+        };
+        inventory.validate().unwrap();
+        inventory.protected_pids = vec![99];
+        assert!(inventory.validate().is_err());
+        inventory.protected_pids = vec![10, 10];
+        assert!(inventory.validate().is_err());
+        inventory.protected_pids.clear();
+        inventory.processes.push(row.clone());
+        assert!(inventory.validate().is_err());
+        inventory.processes[1].pid = 11;
+        inventory.processes[1].rss_bytes = 2048;
+        assert!(inventory.validate().is_err());
+        inventory.processes.reverse();
+        inventory.validate().unwrap();
+        inventory.sort_order = "cpu".into();
+        assert!(inventory.validate().is_err());
+        inventory.processes = vec![row; 51];
+        assert!(inventory.validate().is_err());
+    }
     #[test]
     fn deltas_and_resets() {
         assert!(cpu_delta(&[], &[]).is_none());
