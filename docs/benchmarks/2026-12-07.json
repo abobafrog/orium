@@ -1,0 +1,115 @@
+{
+  "date": "2026-12-07",
+  "measurements": [
+    {
+      "name": "regression",
+      "platform": "macOS Apple Silicon",
+      "scope": "standalone release collector; excludes UI/SSH/terminal",
+      "binary_sha256": "a9f81c137291d95febf7e4ffe7145a1121ad2d0e26b60586f6fbb548589b99aa",
+      "seconds_per_phase": 60,
+      "status": "passed",
+      "results": [
+        {
+          "mode": "idle",
+          "duration_s": 60.0,
+          "peak_rss_kib": 6032,
+          "cancellation_ms": 2,
+          "database_bytes": 0,
+          "slow_consumer_disconnects": 0,
+          "passed": true
+        },
+        {
+          "mode": "stream",
+          "duration_s": 60.01,
+          "peak_rss_kib": 7680,
+          "cancellation_ms": 8,
+          "database_bytes": 0,
+          "slow_consumer_disconnects": 0,
+          "passed": true
+        },
+        {
+          "mode": "record",
+          "duration_s": 60.01,
+          "peak_rss_kib": 8848,
+          "cancellation_ms": 8,
+          "database_bytes": 90112,
+          "slow_consumer_disconnects": 0,
+          "passed": true
+        },
+        {
+          "mode": "blocked",
+          "duration_s": 60.01,
+          "peak_rss_kib": 7744,
+          "cancellation_ms": 4,
+          "database_bytes": 0,
+          "slow_consumer_disconnects": 2,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "name": "baseline",
+      "platform": "macOS Apple Silicon",
+      "scope": "standalone release collector; excludes UI/SSH/terminal",
+      "binary_sha256": "c85cf848baa8ec56b8566f854e4a066115b3df5c9be9d28a42df5881c24d8dd1",
+      "seconds_per_phase": 300,
+      "status": "passed",
+      "results": [
+        {
+          "mode": "idle",
+          "duration_s": 300.01,
+          "peak_rss_kib": 6032,
+          "cancellation_ms": 4,
+          "database_bytes": 0,
+          "slow_consumer_disconnects": 0,
+          "passed": true
+        },
+        {
+          "mode": "stream",
+          "duration_s": 300.01,
+          "peak_rss_kib": 7584,
+          "cancellation_ms": 3,
+          "database_bytes": 0,
+          "slow_consumer_disconnects": 0,
+          "passed": true
+        },
+        {
+          "mode": "record",
+          "duration_s": 300.01,
+          "peak_rss_kib": 9168,
+          "cancellation_ms": 8,
+          "database_bytes": 352256,
+          "slow_consumer_disconnects": 0,
+          "passed": true
+        },
+        {
+          "mode": "blocked",
+          "duration_s": 300.0,
+          "peak_rss_kib": 7840,
+          "cancellation_ms": 4,
+          "database_bytes": 0,
+          "slow_consumer_disconnects": 14,
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "packages": [
+    {
+      "label": "macOS offline ZIP",
+      "bytes": 12085002,
+      "release": "0.1.0-alpha.20261207.2"
+    },
+    {
+      "label": "Linux x86_64 tar.gz",
+      "bytes": 3860817,
+      "release": "0.1.0-alpha.20261207.2"
+    },
+    {
+      "label": "Windows x86_64 ZIP",
+      "bytes": 2555676,
+      "release": "0.1.0-alpha.20261207.2"
+    }
+  ],
+  "package_scope": "Packaging sample \u00b7 alpha.20261207.2 \u00b7 different payloads, not an OS comparison"
+}

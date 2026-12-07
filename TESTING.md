@@ -1,0 +1,49 @@
+# Проверки и приёмка
+
+Статус на 7 декабря 2026. Результаты до открытия репозитория — локальные наблюдения, а не автоматическое подтверждение каждого нового commit. Текущие Rust checks видны в [GitHub Actions](https://github.com/abobafrog/orium/actions/workflows/checks.yml).
+
+| Область | Что проверено | Что ещё не принято |
+|---|---|---|
+| Rust workspace | fmt, Clippy `-D warnings`, workspace tests; loopback SSH/transport/revoke fixtures | Все production-сети и нагрузка |
+| macOS Swift | Локальная сборка; 104 tests passed, 9 explicitly ignored в последнем полном локальном прогоне | Старейшая macOS, Intel и вся UI matrix |
+| iOS | Полная сборка, Simulator UI/Keychain checks; полный набор 39/0, последующий subset 24/0, CPU Live Activity smoke 1/0 | Эти разные прогоны нельзя суммировать как coverage; новая физическая matrix ниже |
+| Физический iPhone | Установка/запуск; базовые SSH, две вкладки, tmux reattach, localhost, LAN/relay, LTE/Wi-Fi с VPN, основные live metrics, basic Git, one-shot screen | Новая история/alerts/process actions, WidgetKit/Island/APNs, полный lock/background lifecycle |
+| Linux | Native Ubuntu 22.04 x86_64 build и read-only `information` smoke в CI; локальные collector/history tests | Последний installer на пользовательской Ubuntu |
+| Windows | Cross-build x86_64; более ранние GUI/DPAPI сценарии проверялись отдельно | Последняя сборка installer/GUI/SSH на физической Windows |
+| Ресурсы | Отдельный collector: 20-minute baseline и 4-minute regression на разных бинарниках | Многосуточная работа всего приложения, battery/energy/frame metrics |
+| Supply chain | Cargo.lock, RustSec: 0 известных уязвимостей на дату прогона, видимое chrono warning | Независимый security audit |
+| Упаковка | Hashes, allowlisted contents, license associations, локальная offline установка без запуска | Notarization, Authenticode, широкая установка на пользовательских ОС |
+
+## Обязательные Rust проверки
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+```
+
+Тестам нужен loopback bind. Privileged/external OpenSSH integration tests запускаются отдельно и могут быть явно ignored в обычном CI. Зелёный workspace job не означает, что эти ignored scenarios прошли.
+
+Для диагностики сети используйте ограниченные test fixtures/proxy. Не отключайте Happ, не меняйте DNS, системные маршруты или firewall.
+
+## Swift и устройства
+
+```sh
+swift test --package-path apps/macos
+bash scripts/build-macos.sh
+bash scripts/build-ios.sh
+bash scripts/build-ios-app.sh simulator
+bash scripts/test-ios.sh
+```
+
+Проверьте доступные SDK/simulator IDs перед запуском. Без полного Xcode iOS build не считается пройденным. Изменения iOS требуют Simulator и физический iPhone; typecheck сам по себе их не заменяет. Подпись и разрешения владелец выбирает отдельно.
+
+## Документация и публичное дерево
+
+```sh
+python3 scripts/check-public-tree.py
+```
+
+Проверяются локальные ссылки Markdown, безопасность SVG, отсутствие подписывающей team в generated project и согласованность графиков с JSON. Дополнительно перед публикацией используется Gitleaks с redacted report. Ни один scanner не доказывает отсутствие любых персональных данных или секретов.
+
+Методика ресурсных проб: [PERFORMANCE](PERFORMANCE.md). Сборки требуют свободного места: [BUILD_STORAGE](docs/BUILD_STORAGE.md).

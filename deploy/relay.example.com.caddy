@@ -1,0 +1,12 @@
+# Example only: replace hostname before a separately approved deployment.
+relay.example.com {
+    @zvyaz path /healthz /v1/stream/*
+    handle @zvyaz {
+        reverse_proxy 127.0.0.1:19230 {
+            stream_close_delay 5m
+        }
+    }
+    handle {
+        respond 404
+    }
+}

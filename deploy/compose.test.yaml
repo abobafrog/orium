@@ -1,0 +1,4 @@
+services:
+  tls:
+    volumes:
+      - ./Caddyfile.test:/etc/caddy/Caddyfile:ro

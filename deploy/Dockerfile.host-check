@@ -1,0 +1,11 @@
+# Isolated developer validation only; never installs services on the host/VPS.
+FROM rust:1.95.0-bookworm AS linux
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git --mount=type=cache,target=/src/target cargo build --locked -p zvyaz-mac-agent --bin orium-host --jobs 2 && cp target/debug/orium-host /usr/local/bin/orium-host
+RUN orium-host information && printf '%s' '{"version":1,"ssh":"127.0.0.1:22","lan":"127.0.0.1:19231"}' | orium-host check -
+FROM linux AS windows-check
+RUN apt-get update && apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64 && rm -rf /var/lib/apt/lists/*
+RUN rustup target add x86_64-pc-windows-gnu
+RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git --mount=type=cache,target=/src/target cargo check --locked -p zvyaz-mac-agent --bin orium-host --target x86_64-pc-windows-gnu --jobs 2

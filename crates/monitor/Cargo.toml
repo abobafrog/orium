@@ -1,0 +1,29 @@
+[package]
+name = "orium-monitor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "ORIUM System Monitor: bounded platform-neutral metrics and history"
+
+[features]
+default = ["collector", "store"]
+collector = ["dep:libc", "dep:zvyaz-protocol"]
+store = ["dep:rusqlite"]
+
+[dependencies]
+anyhow.workspace = true
+zvyaz-protocol = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+rusqlite = { version = "=0.43.0", features = ["bundled"], optional = true }
+[target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
+libc = { version = "=0.2.191", optional = true }
+
+[dev-dependencies]
+tempfile = "3"
+
+[[bin]]
+name = "orium-monitor"
+path = "src/main.rs"
+required-features = ["collector", "store"]

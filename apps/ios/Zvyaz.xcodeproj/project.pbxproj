@@ -1,0 +1,1060 @@
+// !$*UTF8*$!
+{
+	"archiveVersion" = "1";
+	"classes" = {
+	};
+	"objectVersion" = "56";
+	"objects" = {
+		"CA214C7262AD0029D85CA99F" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/AppSettingsView.swift";
+			"sourceTree" = "<group>";
+		};
+		"7E8B58855B91317FCCAB9B64" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "CA214C7262AD0029D85CA99F";
+		};
+		"79F4E745AC2E27184E86E6A7" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/Appearance.swift";
+			"sourceTree" = "<group>";
+		};
+		"52D663E44C064085BDC0C4F9" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "79F4E745AC2E27184E86E6A7";
+		};
+		"0B6E60BAEBB910DF5FEC1A2A" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/AutoConnectionPolicy.swift";
+			"sourceTree" = "<group>";
+		};
+		"7B42A3C07452FE1EE6D763B4" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "0B6E60BAEBB910DF5FEC1A2A";
+		};
+		"05A138F00066E0AEC327A8BD" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/ConnectionActivityAttributes.swift";
+			"sourceTree" = "<group>";
+		};
+		"52C4C64B2AE45F213746C9E7" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "05A138F00066E0AEC327A8BD";
+		};
+		"7969D2DCB6A016CC7FBDA562" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/ConnectionActivityController.swift";
+			"sourceTree" = "<group>";
+		};
+		"AB69C1FEA5BFC9D4C0674FE3" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "7969D2DCB6A016CC7FBDA562";
+		};
+		"516978761F062BE57CBB9B72" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/ConnectionHistory.swift";
+			"sourceTree" = "<group>";
+		};
+		"3C3CDC76A0C9C0AAF2E7C728" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "516978761F062BE57CBB9B72";
+		};
+		"C3EC9CF71B87538FE11A4C63" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/ConnectionModel.swift";
+			"sourceTree" = "<group>";
+		};
+		"1DBD165035D2FA2F6740C750" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "C3EC9CF71B87538FE11A4C63";
+		};
+		"A25D22144A2A2C13185DE272" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/ConnectionWidgetPublisher.swift";
+			"sourceTree" = "<group>";
+		};
+		"ADE3238EE18A91B9906AD95D" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "A25D22144A2A2C13185DE272";
+		};
+		"5E26DF7FD925DC4213D8BA3F" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/ConnectionWidgetSnapshot.swift";
+			"sourceTree" = "<group>";
+		};
+		"46A4AB3476F4B500D4A82710" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "5E26DF7FD925DC4213D8BA3F";
+		};
+		"3C008211529A737CA1E91CC1" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/DesignSystem.swift";
+			"sourceTree" = "<group>";
+		};
+		"2CF02BEEA32E4BA5D93E268E" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "3C008211529A737CA1E91CC1";
+		};
+		"890A5AC9900D68DF3CF39115" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/DeviceAuthenticationQueue.swift";
+			"sourceTree" = "<group>";
+		};
+		"200AC946F41281DA75C315FB" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "890A5AC9900D68DF3CF39115";
+		};
+		"A7FF19F1F34C64EEB6D9E8FD" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/DeviceHub.swift";
+			"sourceTree" = "<group>";
+		};
+		"2D395AD2C7E4A7620A782153" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "A7FF19F1F34C64EEB6D9E8FD";
+		};
+		"EB5F57A9D3525CC854C45608" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/DeviceHubView.swift";
+			"sourceTree" = "<group>";
+		};
+		"C1F3AF5BA99880E1DDEB4874" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "EB5F57A9D3525CC854C45608";
+		};
+		"5662E34555F062D15EC5772C" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/DirectEndpoint.swift";
+			"sourceTree" = "<group>";
+		};
+		"87866868C058DEAA474D1452" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "5662E34555F062D15EC5772C";
+		};
+		"13B1D36D691EBB878453DB42" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/DockerView.swift";
+			"sourceTree" = "<group>";
+		};
+		"EC29F8F6B33EC19144D7DBF3" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "13B1D36D691EBB878453DB42";
+		};
+		"39299F397708C007D9FCD718" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/FleetOverviewView.swift";
+			"sourceTree" = "<group>";
+		};
+		"6863297FF78A39F1994312E1" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "39299F397708C007D9FCD718";
+		};
+		"E2216E2196EE41ACC653B91A" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/ForegroundResumePolicy.swift";
+			"sourceTree" = "<group>";
+		};
+		"1D8D0BD1857B074E555370FF" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "E2216E2196EE41ACC653B91A";
+		};
+		"DC2156FE0CE6ED06F59829CA" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/GitReport.swift";
+			"sourceTree" = "<group>";
+		};
+		"DB6B90166DFDE3E681785498" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "DC2156FE0CE6ED06F59829CA";
+		};
+		"3108D46A678034DF22AA6162" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/GitView.swift";
+			"sourceTree" = "<group>";
+		};
+		"5D5C421863D21026F27D4801" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "3108D46A678034DF22AA6162";
+		};
+		"BDCDC44C7204A42CB41A0EC9" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/HTTPDiagnostic.swift";
+			"sourceTree" = "<group>";
+		};
+		"496298CC453050B459E2A395" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "BDCDC44C7204A42CB41A0EC9";
+		};
+		"50B84901AF8E1F145DD91929" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/HistoryStore.swift";
+			"sourceTree" = "<group>";
+		};
+		"7B88843AA23D49226EC5673A" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "50B84901AF8E1F145DD91929";
+		};
+		"38627343ECE8CC9A78CDDB7F" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/HostInformation.swift";
+			"sourceTree" = "<group>";
+		};
+		"C05FD4F8635B0033D35FAA62" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "38627343ECE8CC9A78CDDB7F";
+		};
+		"72DB9DA398CA8513F7E4672F" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/HostPlatform.swift";
+			"sourceTree" = "<group>";
+		};
+		"B001BBE29AB6FEB50C18A974" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "72DB9DA398CA8513F7E4672F";
+		};
+		"3B12B70224ABE330EEE63F88" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/LANDiscovery.swift";
+			"sourceTree" = "<group>";
+		};
+		"2A39FCAA8F71556580EFAE22" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "3B12B70224ABE330EEE63F88";
+		};
+		"EB7CD8F044C56EA3BF0D9801" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/LinuxMetrics.swift";
+			"sourceTree" = "<group>";
+		};
+		"DEDB643EC21ECD80831980A9" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "EB7CD8F044C56EA3BF0D9801";
+		};
+		"D44009135DAE5BBBE33838C9" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/LinuxSystemView.swift";
+			"sourceTree" = "<group>";
+		};
+		"0AF2D06F91710B21FA3AC0C3" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "D44009135DAE5BBBE33838C9";
+		};
+		"326A411AF38176AF60566948" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/MobileSelfMonitor.swift";
+			"sourceTree" = "<group>";
+		};
+		"442EAB2244B637C117CBA7B3" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "326A411AF38176AF60566948";
+		};
+		"17CC58439448F58341481A2B" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/MonitorView.swift";
+			"sourceTree" = "<group>";
+		};
+		"1C77880B50C054130671D75B" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "17CC58439448F58341481A2B";
+		};
+		"EF622B5404EA17D547619F3D" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/PairingInvitation.swift";
+			"sourceTree" = "<group>";
+		};
+		"D8A411DDFAC19DB878943A40" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "EF622B5404EA17D547619F3D";
+		};
+		"1AEEB04763E31CF52BC98776" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/PairingScanner.swift";
+			"sourceTree" = "<group>";
+		};
+		"EB0D521D60E32AEB8E6736C6" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "1AEEB04763E31CF52BC98776";
+		};
+		"74FBD6E49461C7673A2D9E94" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/PairingView.swift";
+			"sourceTree" = "<group>";
+		};
+		"6BCF21A1DCA85E27FCDC458A" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "74FBD6E49461C7673A2D9E94";
+		};
+		"DC414A6922FD4182F30AD3C5" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/PocketDevTools.swift";
+			"sourceTree" = "<group>";
+		};
+		"B75E6224317FFFF4FBF296CD" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "DC414A6922FD4182F30AD3C5";
+		};
+		"495E6D725BBD320BD0F4128A" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/PortInspectorView.swift";
+			"sourceTree" = "<group>";
+		};
+		"AF9E0C14E3352184DF652137" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "495E6D725BBD320BD0F4128A";
+		};
+		"36FA9A7C604BC6FD7C31624F" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/ProcessesView.swift";
+			"sourceTree" = "<group>";
+		};
+		"13FFB17AB894293134A459BF" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "36FA9A7C604BC6FD7C31624F";
+		};
+		"999941E3007D55E24BB5D6EF" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/Profiles.swift";
+			"sourceTree" = "<group>";
+		};
+		"CAB0DDBEA44B0AA1FA2F2680" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "999941E3007D55E24BB5D6EF";
+		};
+		"0F45BB5870DFE7AD7B3A1C3E" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/ProjectBrowser.swift";
+			"sourceTree" = "<group>";
+		};
+		"325EE050931E50950B011D64" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "0F45BB5870DFE7AD7B3A1C3E";
+		};
+		"AA62BF06591804506E43A6D3" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/ProjectsView.swift";
+			"sourceTree" = "<group>";
+		};
+		"3A5961411F2F9E78DBF7CAB8" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "AA62BF06591804506E43A6D3";
+		};
+		"4A93D0A3D96F33F0BD8A4DDC" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/PushRegistration.swift";
+			"sourceTree" = "<group>";
+		};
+		"D38EF3242021BFDA39E12F70" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "4A93D0A3D96F33F0BD8A4DDC";
+		};
+		"10BB37736AD2B07043DE86B4" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/QuickCommand.swift";
+			"sourceTree" = "<group>";
+		};
+		"3F795AF74EF56BE11BF93E34" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "10BB37736AD2B07043DE86B4";
+		};
+		"90F0A40D4DA7F6D9153A1940" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/QuickCommandsView.swift";
+			"sourceTree" = "<group>";
+		};
+		"4A123122C0906BC4A576510B" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "90F0A40D4DA7F6D9153A1940";
+		};
+		"3F29354BFE5DD9899EFB684A" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/RootView.swift";
+			"sourceTree" = "<group>";
+		};
+		"69EED36CEA563BDFCB10E272" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "3F29354BFE5DD9899EFB684A";
+		};
+		"691D55EF4EE7C441386F8A74" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/ScreenPreviewView.swift";
+			"sourceTree" = "<group>";
+		};
+		"464EEA11467840F0F56F20EF" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "691D55EF4EE7C441386F8A74";
+		};
+		"B9B0403517D8FCC0B32D9B28" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/ServerDoctorView.swift";
+			"sourceTree" = "<group>";
+		};
+		"138C0C3992AC4D08CA6CAEE8" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "B9B0403517D8FCC0B32D9B28";
+		};
+		"6929D5A281C3A1B8B81166C0" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/SettingsView.swift";
+			"sourceTree" = "<group>";
+		};
+		"614009FE12C09150AFF7FE31" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "6929D5A281C3A1B8B81166C0";
+		};
+		"5F8515A19D0781CE59F47BAA" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/TerminalLayout.swift";
+			"sourceTree" = "<group>";
+		};
+		"4D10C89DE20587F0EAFFEDE7" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "5F8515A19D0781CE59F47BAA";
+		};
+		"8D8293A118639C91D994B7AD" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/TerminalPane.swift";
+			"sourceTree" = "<group>";
+		};
+		"B1712FB1506E42FB7198BC43" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "8D8293A118639C91D994B7AD";
+		};
+		"752A99EED24DFCF3313C415C" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/TerminalPaste.swift";
+			"sourceTree" = "<group>";
+		};
+		"55EA8E69B422221583F73C48" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "752A99EED24DFCF3313C415C";
+		};
+		"8454008C48527AA71B7B0600" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/TerminalReplyPolicy.swift";
+			"sourceTree" = "<group>";
+		};
+		"71046CFA783C621228F30C96" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "8454008C48527AA71B7B0600";
+		};
+		"0DB0385BC7AB0AB44685D865" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/TerminalScreen.swift";
+			"sourceTree" = "<group>";
+		};
+		"79AE1124444FFC5460A5E188" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "0DB0385BC7AB0AB44685D865";
+		};
+		"ED4B58D631616DA26EE47520" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/TerminalSession.swift";
+			"sourceTree" = "<group>";
+		};
+		"2D5FB93CA7938CC75F5B403B" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "ED4B58D631616DA26EE47520";
+		};
+		"81FB18774D762E435D08F12B" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/ToolsView.swift";
+			"sourceTree" = "<group>";
+		};
+		"174FAC3174D1640047AA5EB4" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "81FB18774D762E435D08F12B";
+		};
+		"8107E8FE8BB4F90CF59944F3" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/WorkspaceRecord.swift";
+			"sourceTree" = "<group>";
+		};
+		"B6E0FC57FB1A465EDFD07BCA" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "8107E8FE8BB4F90CF59944F3";
+		};
+		"B597707388721BCD03FDD685" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/WorkspacesView.swift";
+			"sourceTree" = "<group>";
+		};
+		"5937D50824FD644507929221" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "B597707388721BCD03FDD685";
+		};
+		"39BB59F68FB8725FE1FDDBB7" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Zvyaz/ZvyazApp.swift";
+			"sourceTree" = "<group>";
+		};
+		"0D8F6484C7969C95EF888527" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "39BB59F68FB8725FE1FDDBB7";
+		};
+		"09B2625D149646B31E21F0F9" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "../shared/KeychainStore.swift";
+			"sourceTree" = "<group>";
+		};
+		"A29EB69E66010AF03BA75F20" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "09B2625D149646B31E21F0F9";
+		};
+		"93E17D364E186CDDB36062BC" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "../macos/Sources/SystemMetrics.swift";
+			"sourceTree" = "<group>";
+		};
+		"931EC19CC11C4EDE0ADF7142" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "93E17D364E186CDDB36062BC";
+		};
+		"93396B2EFDFDB2A52EEC75CC" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "../macos/Sources/NativeProcesses.swift";
+			"sourceTree" = "<group>";
+		};
+		"0C85E55AC7C8521B64EDA1F3" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "93396B2EFDFDB2A52EEC75CC";
+		};
+		"B198F042E236FFB8A5D9E0A2" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "../macos/Sources/MonitorRules.swift";
+			"sourceTree" = "<group>";
+		};
+		"34BCBAD0557CC98D91A8D2E4" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "B198F042E236FFB8A5D9E0A2";
+		};
+		"8BF729FFE074CAEE622C0292" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "folder.assetcatalog";
+			"path" = "Zvyaz/Assets.xcassets";
+			"sourceTree" = "<group>";
+		};
+		"5522B3B3B2EACC1C8F9BEAAC" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "8BF729FFE074CAEE622C0292";
+		};
+		"A8792157CB4F27FB949C035F" = {
+			"isa" = "PBXFileReference";
+			"explicitFileType" = "wrapper.application";
+			"path" = "Zvyaz.app";
+			"sourceTree" = "BUILT_PRODUCTS_DIR";
+		};
+		"06A61DF042AD775E8BDD2766" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "wrapper.xcframework";
+			"path" = "Frameworks/ZvyazCore.xcframework";
+			"sourceTree" = "<group>";
+		};
+		"6B6027BC8F0309F7F20982CA" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "06A61DF042AD775E8BDD2766";
+		};
+		"714D53BB414886175594D96E" = {
+			"isa" = "XCRemoteSwiftPackageReference";
+			"repositoryURL" = "https://github.com/migueldeicaza/SwiftTerm.git";
+			"requirement" = {
+				"kind" = "exactVersion";
+				"version" = "1.19.0";
+			};
+		};
+		"ECB3D99507D37D8A2633E663" = {
+			"isa" = "XCSwiftPackageProductDependency";
+			"package" = "714D53BB414886175594D96E";
+			"productName" = "SwiftTerm";
+		};
+		"FCBB1B0734DF56F2653F4627" = {
+			"isa" = "PBXBuildFile";
+			"productRef" = "ECB3D99507D37D8A2633E663";
+		};
+		"DE62F1BD2E122BBF6BD45B9C" = {
+			"isa" = "PBXSourcesBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = ("7E8B58855B91317FCCAB9B64", "52D663E44C064085BDC0C4F9", "7B42A3C07452FE1EE6D763B4", "52C4C64B2AE45F213746C9E7", "AB69C1FEA5BFC9D4C0674FE3", "3C3CDC76A0C9C0AAF2E7C728", "1DBD165035D2FA2F6740C750", "ADE3238EE18A91B9906AD95D", "46A4AB3476F4B500D4A82710", "2CF02BEEA32E4BA5D93E268E", "200AC946F41281DA75C315FB", "2D395AD2C7E4A7620A782153", "C1F3AF5BA99880E1DDEB4874", "87866868C058DEAA474D1452", "EC29F8F6B33EC19144D7DBF3", "6863297FF78A39F1994312E1", "1D8D0BD1857B074E555370FF", "DB6B90166DFDE3E681785498", "5D5C421863D21026F27D4801", "496298CC453050B459E2A395", "7B88843AA23D49226EC5673A", "C05FD4F8635B0033D35FAA62", "B001BBE29AB6FEB50C18A974", "2A39FCAA8F71556580EFAE22", "DEDB643EC21ECD80831980A9", "0AF2D06F91710B21FA3AC0C3", "442EAB2244B637C117CBA7B3", "1C77880B50C054130671D75B", "D8A411DDFAC19DB878943A40", "EB0D521D60E32AEB8E6736C6", "6BCF21A1DCA85E27FCDC458A", "B75E6224317FFFF4FBF296CD", "AF9E0C14E3352184DF652137", "13FFB17AB894293134A459BF", "CAB0DDBEA44B0AA1FA2F2680", "325EE050931E50950B011D64", "3A5961411F2F9E78DBF7CAB8", "D38EF3242021BFDA39E12F70", "3F795AF74EF56BE11BF93E34", "4A123122C0906BC4A576510B", "69EED36CEA563BDFCB10E272", "464EEA11467840F0F56F20EF", "138C0C3992AC4D08CA6CAEE8", "614009FE12C09150AFF7FE31", "4D10C89DE20587F0EAFFEDE7", "B1712FB1506E42FB7198BC43", "55EA8E69B422221583F73C48", "71046CFA783C621228F30C96", "79AE1124444FFC5460A5E188", "2D5FB93CA7938CC75F5B403B", "174FAC3174D1640047AA5EB4", "B6E0FC57FB1A465EDFD07BCA", "5937D50824FD644507929221", "0D8F6484C7969C95EF888527", "A29EB69E66010AF03BA75F20", "931EC19CC11C4EDE0ADF7142", "0C85E55AC7C8521B64EDA1F3", "34BCBAD0557CC98D91A8D2E4");
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"8A7588AD5FA397C62F95C6FE" = {
+			"isa" = "PBXFrameworksBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = ("6B6027BC8F0309F7F20982CA", "FCBB1B0734DF56F2653F4627");
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"CCC8ECE80271796AF54350E8" = {
+			"isa" = "PBXResourcesBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = ("5522B3B3B2EACC1C8F9BEAAC");
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"0A3E27B8CA818264D75C8D81" = {
+			"isa" = "PBXGroup";
+			"children" = ("A8792157CB4F27FB949C035F", "4FBFBC38B371A3C363AA8DE3", "263AA7604F720BBE5B796EE5", "4357B1A5D802E8DBFD11108B");
+			"name" = "Products";
+			"sourceTree" = "<group>";
+		};
+		"19F479106CE8C3BA8C106518" = {
+			"isa" = "PBXGroup";
+			"children" = ("CA214C7262AD0029D85CA99F", "79F4E745AC2E27184E86E6A7", "0B6E60BAEBB910DF5FEC1A2A", "05A138F00066E0AEC327A8BD", "7969D2DCB6A016CC7FBDA562", "516978761F062BE57CBB9B72", "C3EC9CF71B87538FE11A4C63", "A25D22144A2A2C13185DE272", "5E26DF7FD925DC4213D8BA3F", "3C008211529A737CA1E91CC1", "890A5AC9900D68DF3CF39115", "A7FF19F1F34C64EEB6D9E8FD", "EB5F57A9D3525CC854C45608", "5662E34555F062D15EC5772C", "13B1D36D691EBB878453DB42", "39299F397708C007D9FCD718", "E2216E2196EE41ACC653B91A", "DC2156FE0CE6ED06F59829CA", "3108D46A678034DF22AA6162", "BDCDC44C7204A42CB41A0EC9", "50B84901AF8E1F145DD91929", "38627343ECE8CC9A78CDDB7F", "72DB9DA398CA8513F7E4672F", "3B12B70224ABE330EEE63F88", "EB7CD8F044C56EA3BF0D9801", "D44009135DAE5BBBE33838C9", "326A411AF38176AF60566948", "17CC58439448F58341481A2B", "EF622B5404EA17D547619F3D", "1AEEB04763E31CF52BC98776", "74FBD6E49461C7673A2D9E94", "DC414A6922FD4182F30AD3C5", "495E6D725BBD320BD0F4128A", "36FA9A7C604BC6FD7C31624F", "999941E3007D55E24BB5D6EF", "0F45BB5870DFE7AD7B3A1C3E", "AA62BF06591804506E43A6D3", "4A93D0A3D96F33F0BD8A4DDC", "10BB37736AD2B07043DE86B4", "90F0A40D4DA7F6D9153A1940", "3F29354BFE5DD9899EFB684A", "691D55EF4EE7C441386F8A74", "B9B0403517D8FCC0B32D9B28", "6929D5A281C3A1B8B81166C0", "5F8515A19D0781CE59F47BAA", "8D8293A118639C91D994B7AD", "752A99EED24DFCF3313C415C", "8454008C48527AA71B7B0600", "0DB0385BC7AB0AB44685D865", "ED4B58D631616DA26EE47520", "81FB18774D762E435D08F12B", "8107E8FE8BB4F90CF59944F3", "B597707388721BCD03FDD685", "39BB59F68FB8725FE1FDDBB7", "09B2625D149646B31E21F0F9", "93E17D364E186CDDB36062BC", "93396B2EFDFDB2A52EEC75CC", "B198F042E236FFB8A5D9E0A2", "8BF729FFE074CAEE622C0292", "06A61DF042AD775E8BDD2766", "0A3E27B8CA818264D75C8D81", "0449628FBFEBF3D12CFE1B38", "40B93EB6D1E76B95E95FD681", "92668A43DA17BD44D9C1EE16", "58A073687322FDCB250A6267");
+			"sourceTree" = "<group>";
+		};
+		"952548237D7F645F11D1E7B6" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Debug";
+			"buildSettings" = {
+				"PRODUCT_NAME" = "Zvyaz";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "app.zvyaz.ios";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"SWIFT_VERSION" = "5.0";
+				"SWIFT_STRICT_CONCURRENCY" = "complete";
+				"SWIFT_TREAT_WARNINGS_AS_ERRORS" = "YES";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+				"TARGETED_DEVICE_FAMILY" = "1,2";
+				"SUPPORTED_PLATFORMS" = "iphoneos iphonesimulator";
+				"SUPPORTS_MACCATALYST" = "NO";
+				"INFOPLIST_FILE" = "Zvyaz/Info.plist";
+				"GENERATE_INFOPLIST_FILE" = "NO";
+				"ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
+				"OTHER_LDFLAGS" = ("$(inherited)", "-framework", "Security", "-framework", "SystemConfiguration", "-framework", "CoreFoundation", "-lresolv", "-liconv");
+				"SWIFT_OPTIMIZATION_LEVEL" = "-Onone";
+				"ENABLE_TESTABILITY" = "YES";
+				"ARCHS[sdk=iphonesimulator*]" = "arm64";
+				"ORIUM_WIDGET_APP_GROUP" = "";
+			};
+		};
+		"488864B3D19480A82F7F1786" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Debug";
+			"buildSettings" = {
+				"SDKROOT" = "iphoneos";
+				"CLANG_ENABLE_MODULES" = "YES";
+			};
+		};
+		"E2D3A31BEAA1368FC62DA77A" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Release";
+			"buildSettings" = {
+				"PRODUCT_NAME" = "Zvyaz";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "app.zvyaz.ios";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"SWIFT_VERSION" = "5.0";
+				"SWIFT_STRICT_CONCURRENCY" = "complete";
+				"SWIFT_TREAT_WARNINGS_AS_ERRORS" = "YES";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+				"TARGETED_DEVICE_FAMILY" = "1,2";
+				"SUPPORTED_PLATFORMS" = "iphoneos iphonesimulator";
+				"SUPPORTS_MACCATALYST" = "NO";
+				"INFOPLIST_FILE" = "Zvyaz/Info.plist";
+				"GENERATE_INFOPLIST_FILE" = "NO";
+				"ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
+				"OTHER_LDFLAGS" = ("$(inherited)", "-framework", "Security", "-framework", "SystemConfiguration", "-framework", "CoreFoundation", "-lresolv", "-liconv");
+				"SWIFT_OPTIMIZATION_LEVEL" = "-O";
+				"ENABLE_TESTABILITY" = "NO";
+				"ARCHS[sdk=iphonesimulator*]" = "arm64";
+				"ORIUM_WIDGET_APP_GROUP" = "";
+			};
+		};
+		"35B1014F135DE9B45529B733" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Release";
+			"buildSettings" = {
+				"SDKROOT" = "iphoneos";
+				"CLANG_ENABLE_MODULES" = "YES";
+			};
+		};
+		"4A807E8A027297B0B93701FB" = {
+			"isa" = "XCConfigurationList";
+			"buildConfigurations" = ("952548237D7F645F11D1E7B6", "E2D3A31BEAA1368FC62DA77A");
+			"defaultConfigurationIsVisible" = "0";
+			"defaultConfigurationName" = "Release";
+		};
+		"B4E10CAA9C5E22150B71559C" = {
+			"isa" = "XCConfigurationList";
+			"buildConfigurations" = ("488864B3D19480A82F7F1786", "35B1014F135DE9B45529B733");
+			"defaultConfigurationIsVisible" = "0";
+			"defaultConfigurationName" = "Release";
+		};
+		"34A04005BCAF206EEC990BD9" = {
+			"isa" = "PBXNativeTarget";
+			"name" = "Zvyaz";
+			"productName" = "Zvyaz";
+			"productReference" = "A8792157CB4F27FB949C035F";
+			"productType" = "com.apple.product-type.application";
+			"buildConfigurationList" = "4A807E8A027297B0B93701FB";
+			"buildPhases" = ("DE62F1BD2E122BBF6BD45B9C", "8A7588AD5FA397C62F95C6FE", "CCC8ECE80271796AF54350E8", "D013FFA4ACA3C5C0A76440E6");
+			"dependencies" = ("470E2CC40552D2016DA15E43");
+			"buildRules" = ();
+			"packageProductDependencies" = ("ECB3D99507D37D8A2633E663");
+		};
+		"0449628FBFEBF3D12CFE1B38" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "ZvyazUITests/ZvyazUITests.swift";
+			"sourceTree" = "<group>";
+		};
+		"26C39991911EACE8467E7A33" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "0449628FBFEBF3D12CFE1B38";
+		};
+		"4FBFBC38B371A3C363AA8DE3" = {
+			"isa" = "PBXFileReference";
+			"explicitFileType" = "wrapper.cfbundle";
+			"path" = "ZvyazUITests.xctest";
+			"sourceTree" = "BUILT_PRODUCTS_DIR";
+		};
+		"4F73491BC82F0C2EE0FCBB91" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Debug";
+			"buildSettings" = {
+				"PRODUCT_NAME" = "ZvyazUITests";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "app.zvyaz.ui-tests";
+				"SWIFT_VERSION" = "5.0";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+				"GENERATE_INFOPLIST_FILE" = "YES";
+				"TEST_TARGET_NAME" = "Zvyaz";
+				"TARGETED_DEVICE_FAMILY" = "1,2";
+				"SUPPORTED_PLATFORMS" = "iphoneos iphonesimulator";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"SWIFT_OPTIMIZATION_LEVEL" = "-Onone";
+				"ARCHS[sdk=iphonesimulator*]" = "arm64";
+			};
+		};
+		"F66FB7884121184E7E09EBE6" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Release";
+			"buildSettings" = {
+				"PRODUCT_NAME" = "ZvyazUITests";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "app.zvyaz.ui-tests";
+				"SWIFT_VERSION" = "5.0";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+				"GENERATE_INFOPLIST_FILE" = "YES";
+				"TEST_TARGET_NAME" = "Zvyaz";
+				"TARGETED_DEVICE_FAMILY" = "1,2";
+				"SUPPORTED_PLATFORMS" = "iphoneos iphonesimulator";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"SWIFT_OPTIMIZATION_LEVEL" = "-O";
+				"ARCHS[sdk=iphonesimulator*]" = "arm64";
+			};
+		};
+		"21A1DBFFE4C6C1742FBA1478" = {
+			"isa" = "XCConfigurationList";
+			"buildConfigurations" = ("4F73491BC82F0C2EE0FCBB91", "F66FB7884121184E7E09EBE6");
+			"defaultConfigurationIsVisible" = "0";
+			"defaultConfigurationName" = "Release";
+		};
+		"7CEA9B3371728EC6DECD5B9C" = {
+			"isa" = "PBXSourcesBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = ("26C39991911EACE8467E7A33");
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"FA5C286801BDF15E2074555F" = {
+			"isa" = "PBXContainerItemProxy";
+			"containerPortal" = "244210E48437B6556980A702";
+			"proxyType" = "1";
+			"remoteGlobalIDString" = "34A04005BCAF206EEC990BD9";
+			"remoteInfo" = "Zvyaz";
+		};
+		"3532D8D9D6C1A667B9837110" = {
+			"isa" = "PBXTargetDependency";
+			"target" = "34A04005BCAF206EEC990BD9";
+			"targetProxy" = "FA5C286801BDF15E2074555F";
+		};
+		"C972F427C0D501B6444DFE03" = {
+			"isa" = "PBXNativeTarget";
+			"name" = "ZvyazUITests";
+			"productName" = "ZvyazUITests";
+			"productReference" = "4FBFBC38B371A3C363AA8DE3";
+			"productType" = "com.apple.product-type.bundle.ui-testing";
+			"buildConfigurationList" = "21A1DBFFE4C6C1742FBA1478";
+			"buildPhases" = ("7CEA9B3371728EC6DECD5B9C");
+			"dependencies" = ("3532D8D9D6C1A667B9837110");
+			"buildRules" = ();
+		};
+		"40B93EB6D1E76B95E95FD681" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "ZvyazTests/StatusObservationTests.swift";
+			"sourceTree" = "<group>";
+		};
+		"AA3B683DF3D8B936F0C9084F" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "40B93EB6D1E76B95E95FD681";
+		};
+		"263AA7604F720BBE5B796EE5" = {
+			"isa" = "PBXFileReference";
+			"explicitFileType" = "wrapper.cfbundle";
+			"path" = "ZvyazTests.xctest";
+			"sourceTree" = "BUILT_PRODUCTS_DIR";
+		};
+		"381D9EC618156DA6C2C6AFB6" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Debug";
+			"buildSettings" = {
+				"PRODUCT_NAME" = "ZvyazTests";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "app.zvyaz.unit-tests";
+				"SWIFT_VERSION" = "5.0";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+				"GENERATE_INFOPLIST_FILE" = "YES";
+				"TARGETED_DEVICE_FAMILY" = "1,2";
+				"SUPPORTED_PLATFORMS" = "iphoneos iphonesimulator";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"TEST_HOST" = "$(BUILT_PRODUCTS_DIR)/Zvyaz.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Zvyaz";
+				"BUNDLE_LOADER" = "$(TEST_HOST)";
+				"SWIFT_OPTIMIZATION_LEVEL" = "-Onone";
+				"ARCHS[sdk=iphonesimulator*]" = "arm64";
+			};
+		};
+		"BCD13D253D4CAF425538F83D" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Release";
+			"buildSettings" = {
+				"PRODUCT_NAME" = "ZvyazTests";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "app.zvyaz.unit-tests";
+				"SWIFT_VERSION" = "5.0";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+				"GENERATE_INFOPLIST_FILE" = "YES";
+				"TARGETED_DEVICE_FAMILY" = "1,2";
+				"SUPPORTED_PLATFORMS" = "iphoneos iphonesimulator";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"TEST_HOST" = "$(BUILT_PRODUCTS_DIR)/Zvyaz.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Zvyaz";
+				"BUNDLE_LOADER" = "$(TEST_HOST)";
+				"SWIFT_OPTIMIZATION_LEVEL" = "-O";
+				"ARCHS[sdk=iphonesimulator*]" = "arm64";
+			};
+		};
+		"0DB8278C8DB097FA811D8C1F" = {
+			"isa" = "XCConfigurationList";
+			"buildConfigurations" = ("381D9EC618156DA6C2C6AFB6", "BCD13D253D4CAF425538F83D");
+			"defaultConfigurationIsVisible" = "0";
+			"defaultConfigurationName" = "Release";
+		};
+		"C344CB08D39518A3E73D4CE5" = {
+			"isa" = "PBXSourcesBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = ("AA3B683DF3D8B936F0C9084F");
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"3CB7792B4452616AACDE17BC" = {
+			"isa" = "PBXNativeTarget";
+			"name" = "ZvyazTests";
+			"productName" = "ZvyazTests";
+			"productReference" = "263AA7604F720BBE5B796EE5";
+			"productType" = "com.apple.product-type.bundle.unit-test";
+			"buildConfigurationList" = "0DB8278C8DB097FA811D8C1F";
+			"buildPhases" = ("C344CB08D39518A3E73D4CE5");
+			"dependencies" = ("3532D8D9D6C1A667B9837110");
+			"buildRules" = ();
+		};
+		"4357B1A5D802E8DBFD11108B" = {
+			"isa" = "PBXFileReference";
+			"explicitFileType" = "wrapper.app-extension";
+			"path" = "ORIUMActivity.appex";
+			"sourceTree" = "BUILT_PRODUCTS_DIR";
+		};
+		"571233E1477E68B1EF7BA1D7" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "05A138F00066E0AEC327A8BD";
+		};
+		"FCDA693671F3D05C97AF188F" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "5E26DF7FD925DC4213D8BA3F";
+		};
+		"92668A43DA17BD44D9C1EE16" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "ORIUMActivity/ORIUMActivity.swift";
+			"sourceTree" = "<group>";
+		};
+		"D51DB77EC2D0EF7E33580A31" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "92668A43DA17BD44D9C1EE16";
+		};
+		"58A073687322FDCB250A6267" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "ORIUMActivity/ORIUMConnectionWidget.swift";
+			"sourceTree" = "<group>";
+		};
+		"567971EF6DCA7920D21078C4" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "58A073687322FDCB250A6267";
+		};
+		"E094401BA4542D4442594529" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Debug";
+			"buildSettings" = {
+				"PRODUCT_NAME" = "ORIUMActivity";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "app.zvyaz.ios.activity";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"SWIFT_VERSION" = "5.0";
+				"SWIFT_STRICT_CONCURRENCY" = "complete";
+				"SWIFT_TREAT_WARNINGS_AS_ERRORS" = "YES";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+				"TARGETED_DEVICE_FAMILY" = "1,2";
+				"SUPPORTED_PLATFORMS" = "iphoneos iphonesimulator";
+				"INFOPLIST_FILE" = "ORIUMActivity/Info.plist";
+				"GENERATE_INFOPLIST_FILE" = "NO";
+				"SKIP_INSTALL" = "YES";
+				"APPLICATION_EXTENSION_API_ONLY" = "YES";
+				"SWIFT_OPTIMIZATION_LEVEL" = "-Onone";
+				"ARCHS[sdk=iphonesimulator*]" = "arm64";
+				"ORIUM_WIDGET_APP_GROUP" = "";
+			};
+		};
+		"881C25DCDF84BC368A6E7B4A" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Release";
+			"buildSettings" = {
+				"PRODUCT_NAME" = "ORIUMActivity";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "app.zvyaz.ios.activity";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"SWIFT_VERSION" = "5.0";
+				"SWIFT_STRICT_CONCURRENCY" = "complete";
+				"SWIFT_TREAT_WARNINGS_AS_ERRORS" = "YES";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+				"TARGETED_DEVICE_FAMILY" = "1,2";
+				"SUPPORTED_PLATFORMS" = "iphoneos iphonesimulator";
+				"INFOPLIST_FILE" = "ORIUMActivity/Info.plist";
+				"GENERATE_INFOPLIST_FILE" = "NO";
+				"SKIP_INSTALL" = "YES";
+				"APPLICATION_EXTENSION_API_ONLY" = "YES";
+				"SWIFT_OPTIMIZATION_LEVEL" = "-O";
+				"ARCHS[sdk=iphonesimulator*]" = "arm64";
+				"ORIUM_WIDGET_APP_GROUP" = "";
+			};
+		};
+		"D727B71CBD82DC7A00DEABA2" = {
+			"isa" = "XCConfigurationList";
+			"buildConfigurations" = ("E094401BA4542D4442594529", "881C25DCDF84BC368A6E7B4A");
+			"defaultConfigurationIsVisible" = "0";
+			"defaultConfigurationName" = "Release";
+		};
+		"5EA409102AE803FA51320217" = {
+			"isa" = "PBXSourcesBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = ("571233E1477E68B1EF7BA1D7", "FCDA693671F3D05C97AF188F", "D51DB77EC2D0EF7E33580A31", "567971EF6DCA7920D21078C4");
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"DCFAFAB3E298D7EC173C7AE3" = {
+			"isa" = "PBXNativeTarget";
+			"name" = "ORIUMActivity";
+			"productName" = "ORIUMActivity";
+			"productReference" = "4357B1A5D802E8DBFD11108B";
+			"productType" = "com.apple.product-type.app-extension";
+			"buildConfigurationList" = "D727B71CBD82DC7A00DEABA2";
+			"buildPhases" = ("5EA409102AE803FA51320217");
+			"dependencies" = ();
+			"buildRules" = ();
+		};
+		"1632F38A89558F34337832E9" = {
+			"isa" = "PBXContainerItemProxy";
+			"containerPortal" = "244210E48437B6556980A702";
+			"proxyType" = "1";
+			"remoteGlobalIDString" = "DCFAFAB3E298D7EC173C7AE3";
+			"remoteInfo" = "ORIUMActivity";
+		};
+		"470E2CC40552D2016DA15E43" = {
+			"isa" = "PBXTargetDependency";
+			"target" = "DCFAFAB3E298D7EC173C7AE3";
+			"targetProxy" = "1632F38A89558F34337832E9";
+		};
+		"3DB0D6CC6D5039800DDEA9EC" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "4357B1A5D802E8DBFD11108B";
+			"settings" = {
+				"ATTRIBUTES" = ("RemoveHeadersOnCopy");
+			};
+		};
+		"D013FFA4ACA3C5C0A76440E6" = {
+			"isa" = "PBXCopyFilesBuildPhase";
+			"buildActionMask" = "2147483647";
+			"dstPath" = "";
+			"dstSubfolderSpec" = "13";
+			"files" = ("3DB0D6CC6D5039800DDEA9EC");
+			"name" = "Embed App Extensions";
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"244210E48437B6556980A702" = {
+			"isa" = "PBXProject";
+			"attributes" = {
+				"LastUpgradeCheck" = "2720";
+				"TargetAttributes" = {
+					"C972F427C0D501B6444DFE03" = {
+						"TestTargetID" = "34A04005BCAF206EEC990BD9";
+					};
+				};
+			};
+			"buildConfigurationList" = "B4E10CAA9C5E22150B71559C";
+			"compatibilityVersion" = "Xcode 14.0";
+			"developmentRegion" = "ru";
+			"knownRegions" = ("ru", "en", "Base");
+			"mainGroup" = "19F479106CE8C3BA8C106518";
+			"productRefGroup" = "0A3E27B8CA818264D75C8D81";
+			"projectDirPath" = "";
+			"projectRoot" = "";
+			"targets" = ("34A04005BCAF206EEC990BD9", "C972F427C0D501B6444DFE03", "3CB7792B4452616AACDE17BC", "DCFAFAB3E298D7EC173C7AE3");
+			"packageReferences" = ("714D53BB414886175594D96E");
+		};
+	};
+	"rootObject" = "244210E48437B6556980A702";
+}

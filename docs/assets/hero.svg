@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+<title id="title">ORIUM — Beyond distance</title><desc id="desc">Native remote workspace. SSH from your iPhone to your own computer, directly or through an opaque relay.</desc>
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#101826"/><stop offset="1" stop-color="#070b12"/></linearGradient><linearGradient id="silver"><stop stop-color="#eff6ff"/><stop offset="1" stop-color="#839cb9"/></linearGradient></defs>
+<rect width="1200" height="360" rx="24" fill="url(#bg)"/>
+<g fill="none" stroke="#243349"><path d="M0 300H1200M0 60H1200"/><path d="M760 0V360M1120 0V360"/></g>
+<g transform="translate(940 176) rotate(-23)"><circle r="92" fill="none" stroke="url(#silver)" stroke-width="15"/><ellipse rx="151" ry="34" fill="none" stroke="#b6cce3" stroke-width="9"/><circle cx="125" cy="-70" r="10" fill="#eff6ff"/></g>
+<text x="64" y="78" fill="#7ba7e6" font-family="Arial,sans-serif" font-size="13" letter-spacing="3">OPEN SOURCE · DEVELOPER ALPHA</text>
+<text x="60" y="183" fill="#f2f6fc" font-family="Arial,sans-serif" font-size="86" font-weight="700" letter-spacing="5">ORIUM</text>
+<text x="64" y="231" fill="#d3deec" font-family="Arial,sans-serif" font-size="25">Beyond distance.</text>
+<text x="64" y="302" fill="#8fa6c3" font-family="Arial,sans-serif" font-size="16">iPhone → SSH → your computer</text>
+</svg>

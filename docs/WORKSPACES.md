@@ -1,0 +1,5 @@
+# Workspaces: терминал, сайт и локальная заметка
+
+Первый контекст объединяет имя, allowlisted tmux name, один existing approved web port и заметку. До8 workspace/profile, note UTF8<=4096, title<=64 chars. Scope route+hostpin+account; Keychain WhenUnlockedThisDeviceOnly, явное сохранение и удаление. Без директории/файлов/процессов/окна/автозапуска shell commands. Notes local/offline, Mac sync ещё нет. Имя tmux приводит к existing tab или bounded созданию новой; + attach строго по прежней allowlist, не kill-session. Сайт только существующий approved tunnel и numeric loopback WebView policy. При отсутствии компонента UI показывает недоступность, не подменяет порт и не запускает сервер.
+
+Риски: сохранённая заметка может содержать секреты — Keychain, не UserDefaults/logs/export. Закрытие workspace не останавливает tmux/server. Смена профиля не переносит контекст на другой аккаунт/host. Проверки pure Codable limits/scope/port policy, UI/Swift builds, физическая tmux+localhost проверка отдельно. Полная Continuity/remote sync/scoped file access остаются следующими блоками.

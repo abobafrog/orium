@@ -1,0 +1,47 @@
+name: Windows release artifact
+on:
+  workflow_dispatch:
+    inputs:
+      source_revision:
+        description: Exact reviewed source commit (40 lowercase hex digits)
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.source_revision }}
+      - name: Validate source revision
+        env:
+          ORIUM_SOURCE_REVISION: ${{ inputs.source_revision }}
+        run: |
+          [[ "$ORIUM_SOURCE_REVISION" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$ORIUM_SOURCE_REVISION"
+      - name: Install pinned Rust and cross compiler
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --target x86_64-pc-windows-gnu
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64
+      - name: Cross-build x86_64 Windows Host
+        env:
+          ORIUM_HOST_BUILD_ID: ${{ inputs.source_revision }}
+        run: cargo +1.95.0 build --release --locked -p zvyaz-mac-agent --bin orium-host --target x86_64-pc-windows-gnu --jobs 2
+      - name: Record provenance (no Windows runtime acceptance)
+        run: |
+          mkdir release-output
+          cp target/x86_64-pc-windows-gnu/release/orium-host.exe release-output/
+          cp Cargo.lock release-output/
+          git rev-parse HEAD > release-output/SOURCE_REVISION
+          cd release-output
+          sha256sum orium-host.exe Cargo.lock SOURCE_REVISION > SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: orium-windows-x86_64-${{ github.run_id }}
+          path: release-output/
+          if-no-files-found: error
+          retention-days: 3

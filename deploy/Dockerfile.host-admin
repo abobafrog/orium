@@ -1,0 +1,5 @@
+FROM orium-host-validation:amd64
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git --mount=type=cache,target=/src/target cargo build --locked -p zvyaz-relay --bin zvyaz-relay --jobs 2 && cp target/debug/zvyaz-relay /usr/local/bin/orium-relay-admin && strip /usr/local/bin/orium-relay-admin

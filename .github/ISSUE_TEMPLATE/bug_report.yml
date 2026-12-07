@@ -1,0 +1,22 @@
+name: Bug report / Ошибка
+description: Report reproducible behavior without personal data.
+body:
+  - type: markdown
+    attributes:
+      value: "Remove keys, profiles, real addresses, device IDs and raw logs. Security reports: see SECURITY.md."
+  - type: input
+    id: platform
+    attributes:
+      label: Platform, OS and ORIUM version
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps, expected behavior, actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: checks
+    attributes:
+      label: Safe diagnostics and validation limits

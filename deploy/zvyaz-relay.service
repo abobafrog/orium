@@ -1,0 +1,33 @@
+[Unit]
+Description=Zvyaz opaque SSH relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=zvyaz
+Group=zvyaz
+UMask=0077
+StateDirectory=zvyaz
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/zvyaz
+ExecStart=/usr/local/bin/zvyaz-relay serve /var/lib/zvyaz/relay.sqlite 127.0.0.1:9230
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+MemoryMax=128M
+TasksMax=64
+LimitNOFILE=1024
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,63 @@
+services:
+  relay:
+    image: zvyaz-relay:0.1.0
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    init: true
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:size=8m,mode=1777,noexec,nosuid
+    volumes:
+      - relay-data:/var/lib/zvyaz
+    # Default is local-only. Publishing 443 requires an explicit bind override.
+    ports:
+      - target: 8443
+        published: "${ZVYAZ_HTTPS_PORT:-9443}"
+        host_ip: "${ZVYAZ_BIND:-127.0.0.1}"
+        protocol: tcp
+    healthcheck:
+      test: [CMD, /usr/local/bin/zvyaz-relay, healthcheck, "127.0.0.1:9230"]
+      interval: 30s
+      timeout: 3s
+      start_period: 3s
+      retries: 3
+    restart: unless-stopped
+    mem_limit: 128m
+    pids_limit: 32
+    cpus: 1.0
+  tls:
+    image: zvyaz-caddy:2.11.9
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.caddy
+    # Both processes share a private network namespace, so the Rust listener
+    # remains loopback-only even when TLS is a separate non-root process.
+    network_mode: service:relay
+    depends_on:
+      relay:
+        condition: service_healthy
+    environment:
+      ZVYAZ_DOMAIN: "${ZVYAZ_DOMAIN:?Set the relay DNS name}"
+      GOMAXPROCS: "1"
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:size=8m,mode=1777,noexec,nosuid
+    volumes:
+      - ./Caddyfile.container:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+    mem_limit: 192m
+    pids_limit: 64
+    cpus: 1.0
+volumes:
+  relay-data:
+  caddy-data:
+  caddy-config:

@@ -1,0 +1,15 @@
+# Local-only release builds from the already inspected toolchain images.
+# registrycache must be the local Cargo registry/cache directory, never HOME.
+FROM orium-host-windows-validation:local AS windows
+ARG ORIUM_HOST_BUILD_ID
+ENV ORIUM_HOST_BUILD_ID=$ORIUM_HOST_BUILD_ID
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+RUN --mount=type=bind,from=registrycache,target=/cache,readonly --mount=type=bind,from=registryindex,target=/index,readonly --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git --mount=type=cache,target=/src/target mkdir -p /usr/local/cargo/registry/cache/index.crates.io-1949cf8c6b5b557f && cp -n /cache/*.crate /usr/local/cargo/registry/cache/index.crates.io-1949cf8c6b5b557f/ && mkdir -p /usr/local/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/se/rd && cp /index/.cache/se/rd/serde_json /usr/local/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/se/rd/serde_json && cargo build --offline --locked --release -p zvyaz-mac-agent --bin orium-host --target x86_64-pc-windows-gnu --jobs 2 && cp target/x86_64-pc-windows-gnu/release/orium-host.exe /usr/local/bin/orium-host-windows.exe
+
+FROM orium-host-validation:amd64 AS linux
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+RUN --mount=type=bind,from=registrycache,target=/cache,readonly --mount=type=bind,from=registryindex,target=/index,readonly --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git --mount=type=cache,target=/src/target mkdir -p /usr/local/cargo/registry/cache/index.crates.io-1949cf8c6b5b557f && cp -n /cache/*.crate /usr/local/cargo/registry/cache/index.crates.io-1949cf8c6b5b557f/ && mkdir -p /usr/local/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/se/rd && cp /index/.cache/se/rd/serde_json /usr/local/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/se/rd/serde_json && cargo test --offline --locked -p orium-monitor --lib linux_portable -- --nocapture && cargo build --offline --locked --release -p orium-monitor -p zvyaz-mac-agent --bin orium-monitor --bin orium-host --jobs 2 && cp target/release/orium-monitor /usr/local/bin/orium-monitor-native && cp target/release/orium-host /usr/local/bin/orium-host-native

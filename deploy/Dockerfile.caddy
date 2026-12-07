@@ -1,0 +1,5 @@
+FROM caddy:2.11.9-alpine
+# Only an unprivileged 8443 listener is needed inside the container.
+RUN setcap -r /usr/bin/caddy \
+    && chown -R 10001:10001 /data /config
+USER 10001:10001

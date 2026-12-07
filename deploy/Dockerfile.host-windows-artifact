@@ -1,0 +1,8 @@
+# Reuse the locally validated toolchain image; no changes to Windows or VPS.
+FROM orium-host-windows-validation:local
+ARG ORIUM_HOST_BUILD_ID=0.1.0-stage17
+ENV ORIUM_HOST_BUILD_ID=$ORIUM_HOST_BUILD_ID
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git --mount=type=cache,target=/src/target cargo build --offline --locked -p zvyaz-mac-agent --bin orium-host --target x86_64-pc-windows-gnu --jobs 2 && cp target/x86_64-pc-windows-gnu/debug/orium-host.exe /usr/local/bin/orium-host-windows.exe

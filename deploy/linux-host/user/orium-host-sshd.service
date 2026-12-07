@@ -1,0 +1,18 @@
+[Unit]
+Description=ORIUM dedicated loopback SSH (current user)
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStart=/usr/sbin/sshd -D -e -f %h/.local/share/orium-host/sshd_config
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=10
+KillMode=process
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0077
+LimitNOFILE=256
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,5 @@
+FROM orium-host-admin:local
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git --mount=type=cache,target=/src/target cargo build --offline --locked -p zvyaz-mac-agent --bin orium-host --jobs 2 && cp target/debug/orium-host /usr/local/bin/orium-host && strip /usr/local/bin/orium-host

@@ -1,0 +1,25 @@
+/target/
+/build/
+/.local/
+/.build/
+**/.build/
+**/DerivedData/
+**/xcuserdata/
+*.xcuserstate
+.DS_Store
+*.sqlite*
+*.secret.json
+*.xcframework/
+__pycache__/
+
+# Local credentials and signing materials never belong to source control.
+.env
+.env.*
+*.pem
+*.p8
+*.p12
+*.pfx
+*.key
+*.mobileprovision
+*.provisionprofile
+*.secret.*

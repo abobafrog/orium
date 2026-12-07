@@ -1,0 +1,25 @@
+{
+    admin off
+    auto_https disable_redirects
+    servers {
+        protocols h1 h2
+    }
+}
+
+relay.example.com {
+    tls {
+        issuer acme {
+            disable_http_challenge
+        }
+    }
+    @transport path /v1/stream/*
+    handle @transport {
+        reverse_proxy 127.0.0.1:9230
+    }
+    handle /healthz {
+        reverse_proxy 127.0.0.1:9230
+    }
+    handle {
+        respond 404
+    }
+}

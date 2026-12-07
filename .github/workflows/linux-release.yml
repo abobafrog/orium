@@ -1,0 +1,44 @@
+name: Linux release artifact
+on:
+  workflow_dispatch:
+    inputs:
+      source_revision:
+        description: Exact reviewed source commit (40 lowercase hex digits)
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.source_revision }}
+      - name: Validate source revision
+        env:
+          ORIUM_SOURCE_REVISION: ${{ inputs.source_revision }}
+        run: |
+          [[ "$ORIUM_SOURCE_REVISION" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$ORIUM_SOURCE_REVISION"
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.95.0 --profile minimal
+      - name: Build native x86_64 binaries
+        run: cargo +1.95.0 build --release --locked -p orium-monitor -p zvyaz-mac-agent --bin orium-monitor --bin orium-host --jobs 2
+      - name: Read-only runtime smoke and provenance
+        run: |
+          mkdir release-output
+          cp target/release/orium-host target/release/orium-monitor release-output/
+          cp Cargo.lock release-output/
+          git rev-parse HEAD > release-output/SOURCE_REVISION
+          ./release-output/orium-host information > /tmp/orium-information.json
+          python3 -c 'import json; d=json.load(open("/tmp/orium-information.json")); assert d["operating_system"]=="linux" and d["binary_architecture"]=="x86_64"'
+          cd release-output
+          sha256sum orium-host orium-monitor Cargo.lock SOURCE_REVISION > SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: orium-linux-x86_64-${{ github.run_id }}
+          path: release-output/
+          if-no-files-found: error
+          retention-days: 3

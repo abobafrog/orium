@@ -1,0 +1,45 @@
+name: zvyaz-relay
+services:
+  relay:
+    image: "${ZVYAZ_RELAY_IMAGE:-zvyaz-relay:0.1.0}"
+    pull_policy: never
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        CARGO_BUILD_JOBS: "2"
+    # Native Linux only: the existing host Caddy reaches numeric loopback.
+    # No ports are published; Rust rejects wildcard/non-loopback listeners.
+    network_mode: host
+    command: [serve, /var/lib/zvyaz/relay.sqlite, "127.0.0.1:19230"]
+    init: true
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:size=8m,mode=1777,noexec,nosuid
+    volumes:
+      - relay-data:/var/lib/zvyaz
+    restart: unless-stopped
+    mem_limit: 128m
+    cpus: 1.0
+    pids_limit: 32
+    ulimits:
+      nofile:
+        soft: 1024
+        hard: 1024
+    logging:
+      driver: json-file
+      options:
+        max-size: "2m"
+        max-file: "3"
+        compress: "true"
+    healthcheck:
+      test: [CMD, /usr/local/bin/zvyaz-relay, healthcheck, "127.0.0.1:19230"]
+      interval: 30s
+      timeout: 3s
+      start_period: 3s
+      retries: 3
+volumes:
+  relay-data:

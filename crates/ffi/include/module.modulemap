@@ -1,0 +1,4 @@
+module ZvyazFFI {
+    header "zvyaz.h"
+    export *
+}

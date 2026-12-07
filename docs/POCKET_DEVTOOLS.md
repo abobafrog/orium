@@ -1,0 +1,7 @@
+# Pocket DevTools: WebKit-пакет
+
+Цель: диагностика доверенного локального проекта в существующем WKWebView. HTTP navigation response/status и monotonic load duration; viewport/DOM counts по фиксированному JS выражению. Console/error capture только после явного включения, через WKUserScript main-frame only, без native message handler. Page scripts не получают native capabilities. Ring 128 записей, строка 512 chars, primitive arguments only; object payload не сериализуется. Снимок по кнопке, без фонового polling, история только RAM и очищается при disable/navigation. При выключении renderer пересоздаётся без script. Console может содержать секреты страницы — не экспортируется автоматически и не входит в safe connection report. Страница может подменять JS данные; это не security audit. Нет body/header/cookie/token collection, JS REPL или filesystem доступа.
+
+Риски: override console меняет page JS поведение минимально (вызов оригинала сохраняется); включение перезагружает страницу и может потерять состояние формы. Navigation status не перечисляет все subresources; resource timings не выдаются за полный network inspector. Старый loopback allowlist и nonpersistent store сохранены. Полная DOM selection/CSS/network waterfall/remote Safari inspector не реализуются этим первым пакетом.
+
+Проверки: Swift builds/Simulator и физическая WebView acceptance. Fixtures только tests. Не объявлять консоль проверенной на телефоне без реальной страницы.

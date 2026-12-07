@@ -1,0 +1,25 @@
+{
+    admin off
+    auto_https disable_redirects
+    https_port 8443
+    skip_install_trust
+    default_sni 127.0.0.1
+    servers {
+        protocols h1 h2
+    }
+}
+
+https://127.0.0.1:8443 {
+    # Isolated local fixture only. Its CA is trusted by the test client alone.
+    tls internal
+    @transport path /v1/stream/*
+    handle @transport {
+        reverse_proxy 127.0.0.1:9230
+    }
+    handle /healthz {
+        reverse_proxy 127.0.0.1:9230
+    }
+    handle {
+        respond 404
+    }
+}

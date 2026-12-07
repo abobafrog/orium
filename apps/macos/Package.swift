@@ -1,0 +1,3 @@
+// swift-tools-version: 6.0
+import PackageDescription
+let package = Package(name: "ZvyazMac", platforms: [.macOS(.v13)], products: [.executable(name: "ZvyazMac", targets: ["ZvyazMac"]), .executable(name:"orium-screen",targets:["ORIUMScreen"]), .executable(name:"orium-git",targets:["ORIUMGit"])], targets: [.target(name:"ORIUMPush",path:"PushKit"), .testTarget(name:"ORIUMPushTests",dependencies:["ORIUMPush"],path:"PushKitTests"), .executableTarget(name: "ZvyazMac", dependencies:["ORIUMPush"], path: "Sources"), .executableTarget(name:"ORIUMScreen",path:"ScreenCapture"), .executableTarget(name:"ORIUMGit",path:"GitAccess"), .testTarget(name:"ORIUMGitTests",dependencies:["ORIUMGit"],path:"GitAccessTests")])

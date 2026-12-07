@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleExecutable</key>
+	<string>ZvyazMac</string>
+	<key>CFBundleIdentifier</key>
+	<string>app.zvyaz.mac</string>
+	<key>CFBundleName</key>
+	<string>ORIUM Host</string>
+	<key>CFBundleDisplayName</key>
+	<string>ORIUM Host</string>
+	<key>CFBundleIconFile</key>
+	<string>ORIUM</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>2</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+	<key>LSUIElement</key>
+	<false/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>ORIUM использует локальную сеть для явно включённого SSH-подключения и поиска разрешённых Host. Проверка SSH-ключа сохраняется.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_orium-ssh._tcp</string>
+	</array>
+</dict>
+</plist>

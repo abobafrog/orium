@@ -1,0 +1,43 @@
+[workspace]
+members = ["crates/monitor", "crates/protocol", "crates/transport", "crates/core", "crates/mac-agent", "crates/relay-server", "crates/ffi", "crates/cli"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.95"
+
+[workspace.dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "io-std", "time", "sync", "signal"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+futures-util = { version = "0.3", features = ["sink"] }
+tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
+russh = { version = "0.65.4", default-features = false, features = ["ring", "rsa"] }
+sha2 = "0.10"
+hex = "0.4"
+rand = "0.8"
+base64 = "0.22"
+zeroize = { version = "1", features = ["derive"] }
+zvyaz-protocol = { path = "crates/protocol" }
+zvyaz-transport = { path = "crates/transport" }
+zvyaz-core = { path = "crates/core" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
+
+
+# Keep local build caches compact. Runtime features and release settings are unchanged.
+# Full variable-level debug data is opt-in via CARGO_PROFILE_{DEV,TEST}_DEBUG=2.
+[profile.dev]
+debug = 1
+incremental = false
+
+[profile.test]
+debug = 1
+incremental = false

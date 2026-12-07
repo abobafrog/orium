@@ -1,0 +1,9 @@
+**
+!Cargo.toml
+!Cargo.lock
+!crates/
+!crates/**
+!deploy/
+!deploy/Dockerfile
+!deploy/Dockerfile.caddy
+!deploy/Caddyfile.container

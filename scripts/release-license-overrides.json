@@ -1,0 +1,72 @@
+{
+  "asn1-rs-impl@0.2.0": {
+    "revision": "a20e5f7319c896737ad0f2557037817b91ad854f",
+    "files": [
+      {
+        "file": "docs/third-party/asn1-rs-impl-0.2.0/LICENSE-APACHE",
+        "source": "https://raw.githubusercontent.com/rusticata/asn1-rs/a20e5f7319c896737ad0f2557037817b91ad854f/LICENSE-APACHE",
+        "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+      },
+      {
+        "file": "docs/third-party/asn1-rs-impl-0.2.0/LICENSE-MIT",
+        "source": "https://raw.githubusercontent.com/rusticata/asn1-rs/a20e5f7319c896737ad0f2557037817b91ad854f/LICENSE-MIT",
+        "sha256": "a5c61b93b6ee1d104af9920cf020ff3c7efe818e31fe562c72261847a728f513"
+      }
+    ]
+  },
+  "delegate@0.13.5": {
+    "revision": "b129d4cbf4cc499eff7743365dcb0fe5d8d2e820",
+    "files": [
+      {
+        "file": "docs/third-party/delegate-0.13.5/LICENSE-APACHE",
+        "source": "https://raw.githubusercontent.com/kobzol/rust-delegate/b129d4cbf4cc499eff7743365dcb0fe5d8d2e820/LICENSE-APACHE",
+        "sha256": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1"
+      },
+      {
+        "file": "docs/third-party/delegate-0.13.5/LICENSE-MIT",
+        "source": "https://raw.githubusercontent.com/kobzol/rust-delegate/b129d4cbf4cc499eff7743365dcb0fe5d8d2e820/LICENSE-MIT",
+        "sha256": "be7ee8aa49dc586023669a0c600a0536fce6a9f61264a53a67cdd842564ed899"
+      }
+    ]
+  },
+  "pageant@0.2.5": {
+    "revision": "183a22e8f8f490fa09b6eb7bd044ef99d8c4414f",
+    "files": [
+      {
+        "file": "docs/third-party/pageant-0.2.5/LICENSE.txt",
+        "source": "https://raw.githubusercontent.com/warp-tech/russh/183a22e8f8f490fa09b6eb7bd044ef99d8c4414f/LICENSE.txt",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  "russh@0.65.4": {
+    "revision": "4977b1afba8802137ac93f3e2c8bf916c35f437c",
+    "files": [
+      {
+        "file": "docs/third-party/russh-0.65.4/LICENSE.txt",
+        "source": "https://raw.githubusercontent.com/warp-tech/russh/4977b1afba8802137ac93f3e2c8bf916c35f437c/LICENSE.txt",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  "russh-cryptovec@0.62.0": {
+    "revision": "907c732562c5732aad6c140dba958eafddc41ba0",
+    "files": [
+      {
+        "file": "docs/third-party/russh-cryptovec-0.62.0/LICENSE.txt",
+        "source": "https://raw.githubusercontent.com/warp-tech/russh/907c732562c5732aad6c140dba958eafddc41ba0/LICENSE.txt",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  "russh-util@0.52.0": {
+    "revision": "3d09c20c52a542ffa327723d3a44cb1edd9b0ca4",
+    "files": [
+      {
+        "file": "docs/third-party/russh-util-0.52.0/LICENSE-2.0.txt",
+        "source": "https://raw.githubusercontent.com/warp-tech/russh/3d09c20c52a542ffa327723d3a44cb1edd9b0ca4/LICENSE-2.0.txt",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  }
+}

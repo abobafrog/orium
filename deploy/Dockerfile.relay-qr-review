@@ -1,0 +1,3 @@
+# Local candidate only. Working server image is never overwritten by this build.
+FROM zvyaz-relay:0.1.0-amd64
+COPY --from=orium-host-admin:local /usr/local/bin/orium-relay-admin /usr/local/bin/zvyaz-relay

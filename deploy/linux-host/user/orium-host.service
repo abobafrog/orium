@@ -1,0 +1,33 @@
+[Unit]
+Description=ORIUM Host (current user, encrypted credentials)
+After=network-online.target orium-host-sshd.service
+Wants=network-online.target
+Requires=orium-host-sshd.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStart=%h/.local/share/orium-host/versions/stage15/orium-host credential-run
+LoadCredentialEncrypted=orium.conf:%h/.local/share/orium-host/host.cred
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=10
+KillMode=mixed
+KillSignal=SIGINT
+NoNewPrivileges=yes
+RuntimeDirectory=orium-monitor
+RuntimeDirectoryMode=0700
+ReadWritePaths=%h/.local/share/orium-host/monitor
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=yes
+UMask=0077
+MemoryMax=128M
+TasksMax=32
+LimitNOFILE=128
+
+[Install]
+WantedBy=default.target

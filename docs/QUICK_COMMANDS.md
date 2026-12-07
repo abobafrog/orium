@@ -1,0 +1,5 @@
+# Быстрые команды: библиотека и подтверждённый терминальный запуск
+
+До8 пользовательских команд на profile, name64/command2048 UTF8/directory512 UTF8, только Keychain; нет sample production commands. Каждая отправка требует отдельного подтверждения с точным текстом и выбранной вкладкой; prompt захватывает tab instance+epoch, reconnect/switch/disconnect отменяет отправку. Рабочая директория shell-quoted, command намеренно произвольная: пользователь явно разрешает её как ввод в собственный SSH shell. Все команды требуют подтверждения, automatic dangerousness classifier не обещается. После confirmation отправляется ровно одна строка через existing bounded terminal input; нет replay/offline queue/auto-run при workspace open.
+
+Вывод и результат видны в настоящем терминале. Отдельный exit-code/job tracker/notifications/cancel runner не реализованы — это не Build Center. Сохранение не исполняет команду. Создание/изменение/удаление с limits и explicit delete. Tests для shell quoting/UTF8/caps/scoping, Swift builds/Simulator и physical acceptance отдельно. Не выполнять реальные пользовательские команды инструментами агента для теста.

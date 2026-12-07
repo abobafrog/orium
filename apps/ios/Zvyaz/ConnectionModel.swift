@@ -1,0 +1,622 @@
+import Foundation
+import Combine
+import LocalAuthentication
+import Network
+import ZvyazFFI
+
+struct CoreEvent: Decodable {
+    var type: String
+    var value: String?
+    var data: String?
+    var message: String?
+    var remote_port: UInt16?
+    var local_port: UInt16?
+    var id: UInt8?
+    var epoch: UInt64?
+    var text: String?
+    var request_id:UInt64?
+}
+
+@MainActor
+final class ConnectionModel: ObservableObject {
+    let history:HistoryStore
+    let deviceID:UUID
+    @Published var displayName:String
+    private let storagePrefix:String
+    private var didLoad=false
+    func scopedStorage(_ base:String)->String {storagePrefix+base}
+    private func preference(_ base:String)->String {storagePrefix+base}
+    init(deviceID:UUID=UUID(),legacyStorage:Bool=true,displayName:String="Компьютер") {
+        self.displayName=displayName
+        self.deviceID=deviceID
+        self.storagePrefix=legacyStorage ? "" : "device.\(deviceID.uuidString.lowercased())."
+        self.history=HistoryStore(scope:legacyStorage ? nil : deviceID)
+        self.automaticConnection=UserDefaults.standard.bool(forKey:storagePrefix+"connection.automatic")
+    }
+    var hostPlatform:HostPlatform {
+        if !profile.host_fingerprint.isEmpty,profile.host_platform_pin==profile.host_fingerprint,let platform=HostPlatform(rawValue:profile.host_platform ?? "") {return platform}
+        return storagePrefix.isEmpty ? .macos:.unknown
+    }
+    var activeDirect:Bool {connectionObservation?.direct ?? (profile.direct_address != nil && profile.relay_fallback != true)}
+    var confirmedTransportLabel:String {
+        guard connected else { return "Нет активного подключения" }
+        guard let direct = connectionObservation?.direct else { return "Определяем маршрут…" }
+        return direct ? "LAN → SSH" : "Relay → SSH"
+    }
+    var hasNativeLinuxMonitor:Bool {hostPlatform == .linux && profile.native_linux_monitor == true}
+    var hasNativeMacTools:Bool {hostPlatform == .macos}
+    var hasPosixTools:Bool {hostPlatform == .macos || hostPlatform == .linux}
+    var hostSystemName:String {hostPlatform.title}
+    @Published var profile = ClientProfile()
+    @Published var publicKey = ""
+    @Published var processText = ""
+    @Published var processDate: Date?
+    func inspectProcesses() {
+        guard connected, workspaceMode, hasPosixTools, !monitorBusy else { return }
+        monitorBusy = true; submit(hostPlatform == .linux ? ["type":"linux_inspect","kind":"processes"]:["type":"inspect_processes"])
+    }
+    @Published var dockerText = ""
+    @Published var dockerDate: Date?
+    func inspectDocker() {
+        guard connected, workspaceMode, hasPosixTools, !monitorBusy else { return }
+        monitorBusy = true; submit(hostPlatform == .linux ? ["type":"linux_inspect","kind":"docker"]:["type":"inspect_docker"])
+    }
+    @Published var portText = ""
+    @Published var portDate: Date?
+    func inspectPorts() {
+        guard connected, workspaceMode, hasPosixTools, !monitorBusy else { return }
+        monitorBusy = true; submit(hostPlatform == .linux ? ["type":"linux_inspect","kind":"ports"]:["type":"inspect_ports"])
+    }
+    @Published var metricHistory: [SystemHistoryPoint] = []
+    @Published var metricHistoryError: String?
+    @Published var metricHistoryBusy = false
+    func loadMetricHistory(_ range: String) {
+        guard connected, workspaceMode, !metricHistoryBusy, ["hour","day","week","month"].contains(range) else {return}
+        metricHistoryBusy = true;metricHistoryError = nil
+        submit(["type":"metric_history","range":range])
+    }
+    @Published var connectionObservation:ConnectionObservation?
+    @Published var connectionObservationDate:Date?
+    @Published private(set) var processConsentEpoch = UUID()
+    @Published var processControlMessage:String?
+    @Published var monitorEvents:[MonitorEvent] = []
+    @Published var metricSeries:[NumericSeriesPoint] = []
+    @Published var metricSeriesKey = ""
+    @Published var metricSeriesRange = ""
+    @Published var metricSeriesError:String?
+    @Published var monitorEventsBusy=false
+    @Published var monitorEventsError:String?
+    @Published var metricSeriesBusy = false
+    func loadMonitorEvents(){guard connected,workspaceMode,!monitorEventsBusy else{return};monitorEventsBusy=true;monitorEventsError=nil;submit(["type":"native_events"])}
+    func loadSeries(_ key:String,_ range:String){guard connected,workspaceMode,!metricSeriesBusy,["hour","day","week","month"].contains(range) else{return};metricSeries=[];metricSeriesKey=key;metricSeriesRange=range;metricSeriesError=nil;metricSeriesBusy=true;submit(["type":"metric_series","metric":key,"range":range])}
+    func terminateProcess(_ process:NativeProcess,consent:UUID) {
+        guard connected,workspaceMode,!nativeProcessBusy,consent==processConsentEpoch,nativeProcesses?.processes.contains(where:{$0.id==process.id})==true,let date=nativeProcesses?.date,Date().timeIntervalSince(date)<60 else {processControlMessage="Подтверждение устарело. Обновите список процессов.";return}
+        nativeProcessBusy=true;processControlMessage=nil;submit(["type":"terminate_process","pid":process.pid,"start_time_us":process.start_time_us])
+    }
+    @Published var nativeProcesses: NativeProcessInventory?
+    @Published var nativeProcessError: String?
+    @Published var nativeProcessBusy = false
+    func inspectNativeProcesses(after:UInt32=0) {
+        guard connected, workspaceMode, !nativeProcessBusy else {return}
+        nativeProcessBusy = true;nativeProcessError = nil
+        submit(["type":"native_processes","after_pid":after])
+    }
+    @Published private(set) var hostInformation:HostInformation?
+    @Published private(set) var hostInformationDate:Date?
+    @Published private(set) var hostInformationError:String?
+    @Published private(set) var hostInformationBusy=false
+    func inspectHostInformation() {
+        guard connected,workspaceMode,hasNativeMacTools,!hostInformationBusy else {return}
+        hostInformationBusy=true;hostInformationError=nil
+        submit(["type":"host_information"])
+    }
+    @Published var systemSamples: [SystemMetrics] = []
+    @Published var systemMonitorError: String?
+    private var systemMonitorWanted = false
+    private var homeMonitorWanted = false
+    private var fleetMonitorWanted = false
+    var requestedMonitorMode:String? {systemMonitorWanted ? systemMonitorMode : (homeMonitorWanted || fleetMonitorWanted) ? "home" : nil}
+    private func reconcileMonitor() {
+        guard connected,workspaceMode,(hasNativeMacTools || hasNativeLinuxMonitor) else{return}
+        submit(["type":"system_monitor","enabled":requestedMonitorMode != nil,"mode":requestedMonitorMode ?? "auto"])
+    }
+    func observeFleet(_ enabled:Bool) {fleetMonitorWanted=enabled;reconcileMonitor()}
+    func observeHome(_ enabled:Bool) {homeMonitorWanted=enabled;reconcileMonitor()}
+    @Published var systemMonitorMode="auto"
+    func setSystemMonitorMode(_ mode:String) {
+        guard ["auto","live","home","emergency"].contains(mode) else{return};systemMonitorMode=mode
+        if systemMonitorWanted {reconcileMonitor()}
+    }
+    func observeSystem(_ enabled: Bool) {
+        systemMonitorWanted = enabled
+        if enabled { systemMonitorError = nil }
+        reconcileMonitor()
+    }
+    @Published var gitStatus:GitReport?
+    @Published var gitHistory:GitReport?
+    @Published var gitDiff:GitReport?
+    @Published var gitBusy=false
+    @Published var gitError:String?
+    private var gitRequest:UInt64=0
+    private var gitPath=""
+    private var gitKind=""
+    private var gitAccount:String {scopedStorage("git.repository.v1."+profile.host_fingerprint+"."+profile.username)}
+    func savedGitPath()->String {guard let data=try? KeychainStore.load(account:gitAccount),data.count<=4096,let value=String(data:data,encoding:.utf8) else{return ""};return value}
+    @discardableResult func rememberGitPath(_ path:String)->Bool {guard path.hasPrefix("/"),path.utf8.count<=1024,!path.unicodeScalars.contains(where:CharacterSet.controlCharacters.contains),!path.split(separator:"/").contains("..") else {gitError="Укажите абсолютный путь без управляющих символов и переходов ..";return false};do{try KeychainStore.save(Data(path.utf8),account:gitAccount);return true}catch{gitError="Не удалось сохранить каталог в Keychain.";return false}}
+    func forgetGitPath(){cancelGit(clear:true);try? KeychainStore.delete(account:gitAccount);gitPath=""}
+    func inspectGit(path:String,kind:String,file:String?=nil) {
+        guard connected,workspaceMode,hasPosixTools,!gitBusy,["status","history","diff","staged_diff"].contains(kind),path.hasPrefix("/"),path.utf8.count<=1024,!path.unicodeScalars.contains(where:CharacterSet.controlCharacters.contains),!path.split(separator:"/").contains("..") else {gitError="Укажите абсолютный путь к доверенному репозиторию и подключитесь к компьютеру.";return}
+        guard rememberGitPath(path) else{return}
+        if gitPath != path {gitStatus=nil;gitHistory=nil;gitDiff=nil;gitPath=path}
+        gitRequest &+= 1;if gitRequest==0 {gitRequest=1};gitKind=kind;gitBusy=true;gitError=nil
+        var query:[String:Any]=["path":path,"kind":kind];if let file {query["file"]=file}
+        submit(["type":"git_inspect","request_id":gitRequest,"query":query])
+    }
+    func cancelGit(clear:Bool=false) {if gitBusy {submit(["type":"git_cancel","request_id":gitRequest])};gitRequest &+= 1;gitBusy=false;gitDiff=nil;gitError=nil;if clear {gitStatus=nil;gitHistory=nil}}
+    @Published var screenPreviewFrame:ScreenPreviewFrame?
+    @Published var screenPreviewBusy=false
+    @Published var screenPreviewError:String?
+    private var screenPreviewRequest:UInt64=0
+    func requestScreenPreview() {
+        guard connected,workspaceMode,hasNativeMacTools,!screenPreviewBusy else{return}
+        screenPreviewRequest &+= 1;if screenPreviewRequest==0 {screenPreviewRequest=1}
+        screenPreviewBusy=true;screenPreviewError=nil
+        submit(["type":"screen_preview","request_id":screenPreviewRequest])
+    }
+    func cancelScreenPreview() {
+        if screenPreviewBusy {submit(["type":"screen_preview_cancel","request_id":screenPreviewRequest])}
+        screenPreviewRequest &+= 1;screenPreviewBusy=false;screenPreviewFrame=nil;screenPreviewError=nil
+    }
+    @Published var linuxSamples:[LinuxMetrics]=[]
+    @Published var linuxMetricsBusy=false
+    @Published var linuxMetricsError:String?
+    func refreshLinuxMetrics() {
+        guard connected,workspaceMode,hostPlatform == .linux,!linuxMetricsBusy,!monitorBusy else{return}
+        linuxMetricsBusy=true
+        submit(["type":"linux_inspect","kind":"metrics"])
+    }
+    @Published var monitorText = ""
+    @Published var monitorBusy = false
+    @Published var monitorDate: Date?
+    func refreshMonitor() {
+        guard connected, workspaceMode, hasPosixTools, !monitorBusy else { return }
+        monitorBusy = true; submit(hostPlatform == .linux ? ["type":"linux_inspect","kind":"summary"]:["type":"monitor"])
+    }
+    @Published var status = "disconnected"
+    @Published var error: String?
+    @Published var tunnels: [UInt16: UInt16] = [:]
+    @Published private var resumePolicy = ForegroundResumePolicy()
+    @Published var terminalGeneration = 0
+    @Published private(set) var connectionEpoch: UInt64 = 0
+    @Published var terminals: [TerminalSession] = [TerminalSession(TerminalDefinition(id: 0, name: "zvyaz"))]
+    @Published var selectedTerminal: UInt8 = 0
+    @Published private var closingTerminals: Set<UInt8> = []
+    private var workspaceMode = false
+    private var autoPolicy = AutoConnectionPolicy()
+    @Published var automaticConnection = false
+    func setAutomaticConnection(_ enabled: Bool) {
+        automaticConnection = enabled
+        UserDefaults.standard.set(enabled, forKey: preference("connection.automatic"))
+        UserDefaults.standard.set(false, forKey: preference("connection.autoPaused"))
+        if !enabled, !active, !starting { pathTask?.cancel(); pathTask = nil; resumePolicy.stop() }
+        if enabled, hasConnectionProfile {
+            resumePolicy.requestConnection()
+            apply(resumePolicy.resumeAction(active: active, starting: starting))
+        }
+    }
+    private var hasConnectionProfile: Bool {
+        !profile.private_key.isEmpty && (profile.direct_address != nil || (!profile.relay.route.isEmpty && !profile.relay.token.isEmpty)) && !profile.username.isEmpty && !profile.host_fingerprint.isEmpty
+    }
+    private func pauseAutomaticConnection() { UserDefaults.standard.set(true, forKey: preference("connection.autoPaused")) }
+    var selectedSession: TerminalSession? { terminals.first { $0.id == selectedTerminal } }
+    var canAddTerminal: Bool { profile.tmux_session != nil && terminals.count + closingTerminals.count < 4 }
+    private func restoreTerminals() throws {
+        if let data = try KeychainStore.load(account: scopedStorage("terminal-layout")),
+           let saved = try? JSONDecoder().decode(TerminalLayout.self, from: data), saved.valid, saved.matches(profile) {
+            terminals = saved.terminals.map(TerminalSession.init); selectedTerminal = saved.selected
+        } else {
+            terminals = [TerminalSession(TerminalDefinition(id: 0, name: profile.tmux_session ?? "Shell"))]
+            selectedTerminal = 0
+        }
+        if profile.tmux_session == nil { terminals = [TerminalSession(TerminalDefinition(id:0,name:"Shell"))]; selectedTerminal = 0 }
+    }
+    private func saveTerminals() -> Bool {
+        do {
+            let saved = TerminalLayout(route: profile.relay.route, host: profile.host_fingerprint, username: profile.username, base: profile.tmux_session,
+                                       terminals: terminals.map(\.definition), selected: selectedTerminal)
+            guard saved.valid || profile.tmux_session == nil else { return false }
+            try KeychainStore.save(JSONEncoder().encode(saved), account: scopedStorage("terminal-layout")); return true
+        } catch { self.error = "Не удалось сохранить вкладки в Keychain."; return false }
+    }
+    func selectTerminal(_ id: UInt8) {
+        guard terminals.contains(where: { $0.id == id }) else { return }
+        selectedSession?.controls.dismissKeyboard(); selectedSession?.controls.pendingPaste = nil
+        selectedTerminal = id; _ = saveTerminals()
+    }
+    func addTerminal(name: String) {
+        guard canAddTerminal, let id = (UInt8(0)...3).first(where: { slot in !terminals.contains { $0.id == slot } && !closingTerminals.contains(slot) }) else { return }
+        let definition = TerminalDefinition(id: id, name: name)
+        guard definition.valid, !terminals.contains(where: { $0.definition.name == name }) else { error = "Укажите уникальное tmux-имя: до 48 латинских букв, цифр, _ или -, без - в начале."; return }
+        let previous = selectedTerminal
+        selectedSession?.controls.dismissKeyboard(); selectedSession?.controls.pendingPaste = nil
+        terminals.append(TerminalSession(definition)); selectedTerminal = id
+        guard saveTerminals() else { terminals.removeAll { $0.id == id }; selectedTerminal = previous; return }
+        if active { submit(["type":"terminal_open", "id":id, "name":name, "cols":80, "rows":24]) }
+    }
+    func closeTerminal(_ tab: TerminalSession) {
+        guard terminals.contains(where: { $0 === tab }) else { return }
+        tab.controls.dismissKeyboard(); tab.controls.pendingPaste = nil
+        let previous = terminals
+        terminals.removeAll { $0 === tab }
+        if selectedTerminal == tab.id { selectedTerminal = terminals.first?.id ?? 0 }
+        guard saveTerminals() else { terminals = previous; selectedTerminal = tab.id; return }
+        if active, workspaceMode {
+            if connected { closingTerminals.insert(tab.id) }
+            submit(["type":"terminal_close", "id":tab.id])
+        }
+    }
+    private var handle: UInt64 = 0
+    private var starting = false
+    private let pathMonitor = NWPathMonitor()
+    private var monitoring = false
+    private var observedPath = false
+    private var monitoringTask: Task<Void, Never>?
+    private var pathTask: Task<Void, Never>?
+    private var authenticationContext: LAContext?
+    private var request = UUID()
+    private var polling: Task<Void, Never>?
+    private var buffer = [UInt8](repeating: 0, count: 65536)
+    var connected: Bool { status == "connected" }
+    var active: Bool { handle != 0 }
+    var connectionRequested: Bool { resumePolicy.wantsConnection || active || starting }
+    var statusLabel: String {
+        switch status { case "connected": "Подключено"; case "connecting": "Подключение…"; case "reconnecting": "Восстановление…"; case "waiting_network": "Ожидание сети…"; default: "Нет подключения" }
+    }
+    func load(allowAutomaticStartup:Bool=true) {
+        guard !didLoad else {return};didLoad=true
+        if !monitoring {
+            monitoring = true
+            let (updates, continuation) = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingNewest(1))
+            pathMonitor.pathUpdateHandler = { path in
+                continuation.yield(path.status == .satisfied)
+            }
+            monitoringTask = Task { [weak self] in
+                for await available in updates {
+                    guard !Task.isCancelled else { return }
+                    self?.pathUpdated(available: available)
+                }
+            }
+            pathMonitor.start(queue: DispatchQueue(label: "app.zvyaz.network-observer"))
+        }
+        do {
+            if let data = try KeychainStore.load(account: scopedStorage("client")) { profile = try JSONDecoder().decode(ClientProfile.self, from: data) }
+            if let data = try KeychainStore.load(account: scopedStorage("identity")) {
+                let identity = try JSONDecoder().decode(DeviceIdentity.self, from: data)
+                publicKey = identity.private_key == profile.private_key ? identity.public_key : ""
+            }
+            try restoreTerminals()
+            if allowAutomaticStartup && autoPolicy.startup(enabled: automaticConnection, paused: UserDefaults.standard.bool(forKey: preference("connection.autoPaused")), configured: hasConnectionProfile) { resumePolicy.requestConnection() }
+        } catch { self.error = "Не удалось прочитать профиль из Keychain." }
+    }
+    func save() {
+        do { try KeychainStore.save(JSONEncoder().encode(profile), account: scopedStorage("client")); if !active { try restoreTerminals() }; error = nil }
+        catch { self.error = "Не удалось сохранить профиль в Keychain." }
+    }
+    func importProfile(_ data: Data) {
+        guard !active, !starting else { error = "Сначала отключитесь от компьютера."; return }
+        do {
+            let imported = try ProfileImport.decode(data, localPrivateKey: profile.private_key)
+            try KeychainStore.save(JSONEncoder().encode(imported), account: scopedStorage("client"))
+            // Keep the locally generated public identity when the key is kept.
+            if imported.private_key != profile.private_key { publicKey = "" }
+            profile = imported; try restoreTerminals(); error = nil
+        } catch ProfileImport.Failure.createDeviceKeyFirst {
+            error = "Сначала нажмите «Создать ключ устройства», затем повторите импорт. Приватный ключ останется на iPhone."
+        } catch ProfileImport.Failure.unsupportedVersion {
+            error = "Эта версия профиля сопряжения не поддерживается."
+        } catch { self.error = "Не удалось импортировать профиль. Сохранённые настройки не изменены." }
+    }
+    func reusePhoneIdentity(identityAccount:String="identity",profileAccount:String="client") {
+        guard !active,!starting,profile.private_key.isEmpty,scopedStorage("identity") != identityAccount else {return}
+        do {
+            guard let identityData=try KeychainStore.load(account:identityAccount),identityData.count<=32768,
+                  let profileData=try KeychainStore.load(account:profileAccount),profileData.count<=65536 else {throw ProfileImport.Failure.invalid}
+            let identity=try JSONDecoder().decode(DeviceIdentity.self,from:identityData)
+            let source=try JSONDecoder().decode(ClientProfile.self,from:profileData)
+            guard !identity.private_key.isEmpty,identity.private_key.utf8.count<=16384,identity.private_key==source.private_key,
+                  identity.public_key.hasPrefix("ssh-ed25519 ") else {throw ProfileImport.Failure.invalid}
+            var updated=profile;updated.private_key=identity.private_key
+            // Never mutate the source account or export this material to a file.
+            if let existing=try KeychainStore.load(account:scopedStorage("identity")) {
+                guard existing==identityData else {throw ProfileImport.Failure.invalid}
+            }else{try KeychainStore.save(identityData,account:scopedStorage("identity"))}
+            try KeychainStore.save(JSONEncoder().encode(updated),account:scopedStorage("client"))
+            profile=updated;publicKey=identity.public_key;error=nil
+        }catch{self.error="Не удалось использовать сохранённый ключ iPhone. Исходный профиль не изменён."}
+    }
+    func generateIdentity() async {
+        let data: Data? = await Task.detached {
+            var bytes = [UInt8](repeating: 0, count: 65536)
+            defer { _ = bytes.withUnsafeMutableBytes { $0.initializeMemory(as: UInt8.self, repeating: 0) } }
+            let capacity = bytes.count
+            let count = zvyaz_generate_identity(&bytes, capacity)
+            return count > 0 ? Data(bytes.prefix(Int(count))) : nil
+        }.value
+        guard let data else { error = "Не удалось создать ключ устройства."; return }
+        do {
+            let identity = try JSONDecoder().decode(DeviceIdentity.self, from: data)
+            try KeychainStore.save(data, account: scopedStorage("identity"))
+            profile.private_key = identity.private_key; publicKey = identity.public_key; save()
+        } catch { self.error = "Не удалось сохранить новый ключ." }
+    }
+    deinit { pathMonitor.cancel(); monitoringTask?.cancel(); pathTask?.cancel() }
+
+    func setForeground(_ value: Bool) {
+        let action = resumePolicy.foregroundChanged(value, active: active, starting: starting)
+        if !value { disconnect(keepResume: true) }
+        else { apply(action) }
+    }
+    private func pathUpdated(available: Bool) {
+        let changed = observedPath
+        observedPath = true
+        apply(resumePolicy.pathChanged(available: available, changed: changed, active: active, starting: starting))
+    }
+    private func apply(_ action: ForegroundResumePolicy.Action) {
+        guard action != .none else { return }
+        pathTask?.cancel()
+        pathTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(750))
+            guard let self, !Task.isCancelled, self.resumePolicy.foreground,
+                  self.resumePolicy.wantsConnection else { return }
+            self.pathTask = nil
+            if self.active {
+                _ = zvyaz_network_changed(self.handle, self.resumePolicy.networkAvailable ? 1 : 0)
+            } else if self.resumePolicy.resumeAction(active: false, starting: self.starting) == .resumeAuthentication {
+                await self.beginConnection()
+            }
+        }
+    }
+    func connect() async {
+        guard !active, !starting else { return }
+        UserDefaults.standard.set(false, forKey: preference("connection.autoPaused"))
+        resumePolicy.requestConnection()
+        pathTask?.cancel(); pathTask = nil
+        await beginConnection()
+    }
+    private func beginConnection() async {
+        guard resumePolicy.foreground, !active, !starting else { return }
+        guard resumePolicy.networkAvailable else { status = "waiting_network"; return }
+        guard !profile.private_key.isEmpty else {
+            error = "Создайте ключ устройства в настройках и разрешите его публичную часть на компьютере."
+            resumePolicy.stop(); return
+        }
+        guard (profile.direct_address != nil || (!profile.relay.route.isEmpty && !profile.relay.token.isEmpty)),
+              !profile.username.isEmpty, !profile.host_fingerprint.isEmpty else {
+            error = "Импортируйте профиль подключения в настройках и сверьте SHA256-отпечаток компьютера."
+            resumePolicy.stop(); return
+        }
+        processText = ""; processDate = nil
+        dockerText = ""; dockerDate = nil
+        portText = ""; portDate = nil
+        cancelGit(clear:true)
+        cancelScreenPreview()
+        linuxSamples=[];linuxMetricsBusy=false;linuxMetricsError=nil
+        monitorText = ""; monitorDate = nil; monitorBusy = false
+        connectionObservation=nil;connectionObservationDate=nil
+        monitorEvents=[];monitorEventsBusy=false;monitorEventsError=nil;metricSeriesRange="";metricSeriesError=nil;metricSeries=[];metricSeriesKey="";metricSeriesBusy=false;processControlMessage=nil;processConsentEpoch=UUID()
+        nativeProcesses = nil; nativeProcessBusy = false; nativeProcessError = nil
+        systemSamples = []; systemMonitorError = nil; metricHistory = []; metricHistoryError = nil; metricHistoryBusy = false
+        starting = true
+        let current = UUID(); request = current
+        defer { if request == current { starting = false; authenticationContext = nil } }
+        guard await DeviceAuthenticationQueue.acquire(current) else {return}
+        defer {DeviceAuthenticationQueue.release(current)}
+        guard request==current,!Task.isCancelled else {return}
+        do {
+            let context = LAContext(); authenticationContext = context
+            let approved = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Подключиться к \(displayName) · \(deviceID.uuidString.prefix(8))")
+            guard request == current else { return }
+            guard approved else { pauseAutomaticConnection(); resumePolicy.stop(); return }
+            workspaceMode = profile.tmux_session != nil
+            let data: Data
+            if workspaceMode {
+                struct Open: Encodable { let version = 1; let config: ClientProfile; let terminals: [TerminalDefinition] }
+                data = try JSONEncoder().encode(Open(config: profile, terminals: terminals.map(\.definition)))
+            } else { data = try JSONEncoder().encode(profile) }
+            handle = data.withUnsafeBytes { bytes in
+                workspaceMode ? zvyaz_workspace_open(bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count) : zvyaz_open(bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count)
+            }
+            guard handle != 0 else {
+                error = "Проверьте адрес WSS, route, token, имя пользователя, SHA256 host key и ключ устройства."
+                resumePolicy.stop(); return
+            }
+            if !resumePolicy.networkAvailable { _ = zvyaz_network_changed(handle, 0) }
+            status = "connecting"; error = nil; tunnels = [:]
+            terminals.forEach { $0.reset() }; closingTerminals = []
+            terminalGeneration += 1
+            polling = Task { [weak self] in
+                while !Task.isCancelled {
+                    guard self?.active == true else { return }
+                    self?.drain()
+                    try? await Task.sleep(for: .milliseconds(20))
+                }
+            }
+        } catch {
+            guard request == current else { return }
+            self.error = "Подключение не подтверждено на устройстве."
+            pauseAutomaticConnection(); resumePolicy.stop() // Never repeat an authentication prompt after rejection.
+        }
+    }
+    private func drain() {
+        // A bounded batch keeps SwiftUI responsive under high output volume.
+        for _ in 0..<8 {
+            let capacity = buffer.count
+            let count = zvyaz_poll(handle, &buffer, capacity)
+            guard count > 0 else { break }
+            guard let event = try? JSONDecoder().decode(CoreEvent.self, from: Data(buffer.prefix(Int(count)))) else { continue }
+            switch event.type {
+            case "host_platform":
+                if let value=event.text,let platform=HostPlatform(rawValue:value),platform != .unknown {
+                    profile.host_platform=platform.rawValue;profile.host_platform_pin=profile.host_fingerprint
+                    do {try KeychainStore.save(JSONEncoder().encode(profile),account:scopedStorage("client"))}catch{}
+                    reconcileMonitor()
+                }
+            case "host_information":
+                hostInformationBusy=false
+                if let text=event.text,let info=HostInformation.parse(text) {hostInformation=info;hostInformationDate=Date();hostInformationError=nil}
+                else {hostInformationError="Сведения недоступны. Обновите компонент ORIUM Host или освободите SSH-канал."}
+            case "connectivity":
+                if let value=try? JSONDecoder().decode(ConnectionObservation.self,from:Data(buffer.prefix(Int(count)))) {connectionObservation=value;connectionObservationDate=Date()}
+            case "process_control":
+                nativeProcessBusy=false
+                if let text=event.text,let data=text.data(using:.utf8),let result=try? JSONSerialization.jsonObject(with:data) as? [String:Any],result["success"] as? Bool == true {processControlMessage="SIGTERM отправлен подтверждённому экземпляру процесса. Обновите список."}
+                else {processControlMessage="Действие отклонено: защищённый, изменившийся или недоступный процесс. Привилегии не повышались."}
+            case "native_events":
+                monitorEventsBusy=false
+                if let text=event.text,let data=text.data(using:.utf8),let events=try? JSONDecoder().decode([MonitorEvent].self,from:data),events.count<=128 {monitorEvents=events;monitorEventsError=nil}
+                else {monitorEventsError="События недоступны. Проверьте наблюдение правил на Host и свободный SSH-канал."}
+            case "metric_series":
+                metricSeriesBusy=false
+                if let text=event.text,let data=text.data(using:.utf8),let points=try? JSONDecoder().decode([NumericSeriesPoint].self,from:data),points.count<=128,points.allSatisfy(\.valid) {metricSeries=points;metricSeriesError=nil}
+                else {metricSeriesError="История недоступна. Включите запись в Host и освободите SSH-канал."}
+            case "native_processes":
+                nativeProcessBusy = false
+                if let text = event.text, let data = text.data(using:.utf8), let value = try? JSONDecoder().decode(NativeProcessInventory.self,from:data), value.version == 1, value.processes.count <= 128 {nativeProcesses = value;nativeProcessError = nil}
+                else {nativeProcessError = "Нативный список недоступен. Обновите компонент ORIUM Host и освободите SSH-канал."}
+            case "metric_history":
+                metricHistoryBusy = false
+                if let text = event.text, let data = text.data(using:.utf8), let points = try? JSONDecoder().decode([SystemHistoryPoint].self,from:data),points.count <= 128 {metricHistory = points;metricHistoryError = nil}
+                else {metricHistoryError = "История недоступна. Включите запись в ORIUM Host; для запроса нужен свободный SSH-канал."}
+            case "metrics":
+                if requestedMonitorMode != nil,hasNativeLinuxMonitor,let text=event.text,let data=text.data(using:.utf8),let root=try? JSONSerialization.jsonObject(with:data) as? [String:Any],let linux=root["linux"] as? [String:Any],let bytes=try? JSONSerialization.data(withJSONObject:linux),let sample=LinuxMetrics.parse(String(decoding:bytes,as:UTF8.self)) {
+                    linuxSamples.append(sample);if linuxSamples.count>120 {linuxSamples.removeFirst(linuxSamples.count-120)};linuxMetricsError=nil;systemMonitorError=nil
+                }
+                else if requestedMonitorMode != nil, let text = event.text, let data = text.data(using: .utf8), let point = try? JSONDecoder().decode(SystemMetrics.self, from: data), point.version == 1 {
+                    systemMonitorError = nil; systemSamples.append(point)
+                    if systemSamples.count > 120 { systemSamples.removeFirst(systemSamples.count-120) }
+                }
+            case "metrics_ended": if requestedMonitorMode != nil { systemMonitorError = event.text ?? "Наблюдение остановлено" }
+            case "processes": processText = event.text ?? "Нет ответа"; processDate = Date(); monitorBusy = false
+            case "docker": dockerText = event.text ?? "Нет ответа"; dockerDate = Date(); monitorBusy = false
+            case "ports": portText = event.text ?? "Нет ответа"; portDate = Date(); monitorBusy = false
+            case "git_report":
+                guard event.request_id==gitRequest,gitBusy else {continue};gitBusy=false
+                if let text=event.text,let report=GitReport.parse(text),report.kind==gitKind {
+                    if let code=report.error_code {
+                        switch code {
+                        case "repository_not_allowed":gitError="Разрешите этот репозиторий на Mac: ORIUM Host → Настройки → Репозитории Git → Добавить репозиторий. Доступ даётся только выбранному каталогу."
+                        case "host_access_unavailable":gitError="Не удалось установить проверенный локальный канал Git. Компонент может быть запущен, но отклонять запрос. Проверьте ORIUM Host → «Репозитории Git»."
+                        case "permission_denied":gitError="Компьютер отказал в доступе к каталогу. На macOS это также может быть ограничение доступа к папке Рабочего стола. Разрешения автоматически не менялись."
+                        case "path_missing":gitError="Каталог не найден на выбранном компьютере. Проверьте устройство в шапке и абсолютный путь."
+                        case "not_repository":gitError="В выбранном каталоге нет доступного Git-репозитория."
+                        case "ownership_refused":gitError="Git отказал из-за владельца репозитория. Проверка safe.directory не обходилась."
+                        case "empty_history":gitError="В репозитории ещё нет коммитов."
+                        case "developer_tools","command_missing":gitError="Git или инструменты разработчика на выбранном компьютере недоступны."
+                        case "channel_busy":gitError="Нужен свободный SSH-канал. Дождитесь другого запроса или отсоедините одну терминальную вкладку."
+                        case "output_limit":gitError="Ответ Git превысил ограничение объёма. Содержимое не обрезалось незаметно."
+                        case "timeout":gitError="Компьютер не завершил запрос Git за отведённое время."
+                        default:gitError="Git не смог завершить запрос. Каталог и файлы не изменялись."
+                        }
+                    }else{switch report.kind {case "status":gitStatus=report;case "history":gitHistory=report;default:gitDiff=report}}}
+                else {gitError="Запрос Git недоступен. Проверьте путь, наличие Git, свободный SSH-канал и размер ответа. Для истории нужен хотя бы один коммит."}
+            case "screen_preview":
+                guard event.request_id==screenPreviewRequest,screenPreviewBusy else {continue}
+                screenPreviewBusy=false
+                if let text=event.text,let frame=ScreenPreviewFrame.parse(text) {screenPreviewFrame=frame;screenPreviewError=nil}
+                else {
+                    let code=event.text.flatMap{$0.data(using:.utf8)}.flatMap{try? JSONSerialization.jsonObject(with:$0) as? [String:Any]}?["error"] as? String
+                    switch code {
+                    case "owner_disabled":screenPreviewError="Предпросмотр выключен владельцем. Включите его в ORIUM Host на Mac."
+                    case "permission_denied":screenPreviewError="macOS не разрешила запись экрана компоненту orium-screen. Разрешение выдаётся самостоятельно на Mac."
+                    case "no_display":screenPreviewError="Основной дисплей недоступен."
+                    default:screenPreviewError="Снимок недоступен. Проверьте обновление ORIUM Host, разрешение записи экрана и свободный SSH-канал."
+                    }
+                }
+            case "linux_metrics":
+                linuxMetricsBusy=false
+                if let text=event.text,let sample=LinuxMetrics.parse(text) {linuxSamples.append(sample);if linuxSamples.count>120 {linuxSamples.removeFirst(linuxSamples.count-120)};linuxMetricsError=nil}
+                else {linuxMetricsError="Системные показатели недоступны. Предыдущий замер может устареть."}
+            case "monitor": monitorText = event.text ?? "Нет данных"; monitorDate = Date(); monitorBusy = false
+            case "state":
+                status = event.value ?? "disconnected"
+                history.record(status)
+                if status != "connected" { cancelGit(clear:true);cancelScreenPreview();linuxMetricsBusy=false;hostInformationBusy=false;monitorBusy = false; metricHistoryBusy = false; nativeProcessBusy = false; metricSeriesBusy=false;monitorEventsBusy=false;processConsentEpoch=UUID() }
+                if status == "connected" {
+                    error = nil; connectionEpoch &+= 1;processConsentEpoch=UUID()
+                    if workspaceMode {submit(["type":"identify_host"])}
+                    reconcileMonitor()
+                    if !workspaceMode { selectedSession?.epoch = connectionEpoch; selectedSession?.state = "connected" }
+                } else {
+                    tunnels = [:]; closingTerminals = []
+                    for tab in terminals { tab.state = status; tab.controls.pendingPaste = nil; tab.controls.resetModifiers() }
+                }
+                if status == "disconnected" { disconnect(keepResume: false) }
+            case "output", "terminal_output":
+                let tab = event.id.flatMap { id in terminals.first { $0.id == id } } ?? (workspaceMode ? nil : selectedSession)
+                if let tab, let value = event.data, let data = Data(base64Encoded: value),
+                   !workspaceMode || tab.epoch == event.epoch {
+                    TerminalPane.prepareRenderer(model:self,tab:tab)
+                    if !tab.receive(data) { error = "Буфер вкладки заполнен. Соединение закрыто без повтора ввода."; disconnect(); return }
+                }
+            case "terminal_state":
+                guard let id = event.id else { continue }
+                if event.value == "closed" { closingTerminals.remove(id) }
+                if let tab = terminals.first(where: { $0.id == id }) {
+                    tab.epoch = event.epoch ?? 0; tab.state = event.value ?? "closed"
+                    tab.controls.pendingPaste = nil; tab.controls.resetModifiers()
+                }
+            case "terminal_error":
+                error = event.message
+                if let tab = terminals.first(where: { $0.id == event.id }) { tab.error = event.message; tab.state = "closed" }
+            case "tunnel": if let remote = event.remote_port, let local = event.local_port { tunnels[remote] = local }
+            case "error": linuxMetricsBusy=false;error = event.message; tunnels = [:]
+            default: break
+            }
+        }
+    }
+    func terminalReady(_ tab: TerminalSession) -> Bool {
+        connected && tab.state == "connected" && terminals.contains { $0 === tab }
+    }
+    func send(_ data: Data, to tab: TerminalSession) {
+        guard terminalReady(tab), selectedTerminal == tab.id else { return }
+        guard data.count <= 16 * 1024 else { error = "Вставляйте текст порциями до 16 КБ."; return }
+        if workspaceMode { submit(["type":"terminal_input", "id":tab.id, "epoch":tab.epoch, "data":data.base64EncodedString()]) }
+        else { submit(["type":"input", "data":data.base64EncodedString()]) }
+    }
+    // Replies belong to the originating PTY, including a hidden tab. They are
+    // never rerouted to the selected tab or retained for the next SSH epoch.
+    func sendTerminalReply(_ data: Data, to tab: TerminalSession) {
+        guard terminalReady(tab), data.count <= 4096 else {return}
+        if workspaceMode {submit(["type":"terminal_input","id":tab.id,"epoch":tab.epoch,"data":data.base64EncodedString()])}
+        else {submit(["type":"input","data":data.base64EncodedString()])}
+    }
+    func resize(_ tab: TerminalSession, cols: Int, rows: Int) {
+        guard active, cols > 0, rows > 0, cols <= 500, rows <= 300,
+              terminals.contains(where: { $0 === tab }), tab.definition.cols != cols || tab.definition.rows != rows else { return }
+        tab.definition.cols = UInt32(cols); tab.definition.rows = UInt32(rows)
+        if workspaceMode { submit(["type":"terminal_resize", "id":tab.id, "cols":cols, "rows":rows]) }
+        else { submit(["type":"resize", "cols":cols, "rows":rows]) }
+    }
+    private func submit(_ value: [String: Any]) {
+        guard let data = try? JSONSerialization.data(withJSONObject: value) else { return }
+        let result = data.withUnsafeBytes { bytes in zvyaz_send(handle, bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count) }
+        if result != 0 { error = "Очередь ввода недоступна. Сессия закрыта, чтобы избежать потери или повтора команд."; disconnect(keepResume: false) }
+    }
+    func disconnect(keepResume: Bool = false) {
+        request = UUID(); starting = false
+        authenticationContext?.invalidate(); authenticationContext = nil
+        pathTask?.cancel(); pathTask = nil
+        polling?.cancel(); polling = nil
+        if handle != 0 { zvyaz_close(handle); handle = 0 }
+        monitorBusy = false;hostInformationBusy=false
+        history.record("disconnected")
+        if !keepResume { pauseAutomaticConnection(); resumePolicy.stop() }
+        status = "disconnected"; tunnels = [:]; closingTerminals = []
+        for tab in terminals { tab.state = "disconnected"; tab.controls.pendingPaste = nil; tab.controls.resetModifiers() }
+    }
+    func erase() {
+        disconnect()
+        do { try KeychainStore.delete(account: scopedStorage("terminal-layout")); try KeychainStore.delete(account: scopedStorage("client")); try KeychainStore.delete(account: scopedStorage("identity")); profile = ClientProfile(); publicKey = ""; try restoreTerminals() }
+        catch { self.error = "Не удалось удалить профиль. Повторите после разблокировки." }
+    }
+}
