@@ -37,6 +37,18 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Isolate Git fixtures from runner-installed LFS filters
+        # Only the disposable hosted runner. Production keeps effective filters
+        # and deliberately refuses tools which could execute external filters.
+        run: |
+          python3 - <<'PYTHON'
+          import subprocess
+          result = subprocess.run(['git', 'config', '--global', '--get-regexp', r'^filter\.lfs\.'], capture_output=True)
+          if result.returncode == 0:
+              subprocess.run(['git', 'config', '--global', '--remove-section', 'filter.lfs'], check=True)
+          elif result.returncode != 1:
+              raise SystemExit(result.returncode)
+          PYTHON
       - name: Native macOS Swift build and package tests
         run: |
           swift --version
