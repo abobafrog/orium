@@ -30,21 +30,25 @@ function Invoke-BoundedHost {
     $start.RedirectStandardError = $true
     $process = [Diagnostics.Process]::new()
     $process.StartInfo = $start
+    $previousInputEncoding = [Console]::InputEncoding
     try {
+        # Framework Process creates its stdin writer from Console.InputEncoding.
+        # Specify UTF-8 without a BOM before Start, including on PowerShell 5.1.
+        [Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
         [void]$process.Start()
         $readOutput = $process.StandardOutput.ReadToEndAsync()
         $readError = $process.StandardError.ReadToEndAsync()
-        # .NET Framework's StreamWriter can emit a BOM. The CLI protocol is raw UTF-8.
-        $stdinBytes = ([Text.UTF8Encoding]::new($false)).GetBytes($InputText)
-        $process.StandardInput.BaseStream.Write($stdinBytes,0,$stdinBytes.Length)
-        $process.StandardInput.BaseStream.Flush()
+        $process.StandardInput.Write($InputText)
         $process.StandardInput.Close()
         if (-not $process.WaitForExit(15000)) { $process.Kill(); throw 'Host command timeout.' }
         $stdout = $readOutput.GetAwaiter().GetResult()
         $stderr = $readError.GetAwaiter().GetResult()
         if ($stdout.Length -gt 8192 -or $stderr.Length -gt 8192) { throw 'Host output exceeds test bound.' }
         return [PSCustomObject]@{ code = $process.ExitCode; stdout = $stdout; stderr = $stderr }
-    } finally { $process.Dispose() }
+    } finally {
+        $process.Dispose()
+        [Console]::InputEncoding = $previousInputEncoding
+    }
 }
 function Assert-True {
     param([bool]$Condition, [string]$Message)
