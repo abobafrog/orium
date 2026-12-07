@@ -15,17 +15,13 @@ on:
 permissions:
   contents: read
 jobs:
-  runtime:
+  runtime-pwsh:
     runs-on: windows-2025
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        shell: [pwsh, powershell]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Hash-pinned download, per-user installation and DPAPI tests
-        shell: ${{ matrix.shell }}
+        shell: pwsh
         env:
           ORIUM_RELEASE_VERSION: ${{ inputs.release_version }}
           ORIUM_ZIP_SHA256: ${{ inputs.expected_sha256 }}
@@ -34,7 +30,26 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: windows-runtime-${{ matrix.shell }}
+          name: windows-runtime-pwsh
+          path: ${{ runner.temp }}/ORIUM-Windows-runtime.json
+          if-no-files-found: warn
+          retention-days: 3
+  runtime-powershell:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Hash-pinned download, per-user installation and DPAPI tests
+        shell: powershell
+        env:
+          ORIUM_RELEASE_VERSION: ${{ inputs.release_version }}
+          ORIUM_ZIP_SHA256: ${{ inputs.expected_sha256 }}
+        run: |
+          & ./scripts/tests/Test-PublicWindowsAlpha.ps1 -ReleaseVersion $env:ORIUM_RELEASE_VERSION -ExpectedSha256 $env:ORIUM_ZIP_SHA256 -ReportPath (Join-Path $env:RUNNER_TEMP 'ORIUM-Windows-runtime.json')
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: windows-runtime-powershell
           path: ${{ runner.temp }}/ORIUM-Windows-runtime.json
           if-no-files-found: warn
           retention-days: 3
