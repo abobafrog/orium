@@ -38,7 +38,7 @@ Windows-служба и нативный мониторинг Windows пока �
 Happ должен оставаться включённым. Не отключайте Defender/SmartScreen или TLS.
 
 Сборка проверена cross-build; на физической Windows ещё не запускалась.
-Файлы не подписаны Authenticode. Публичный HTTPS-дистрибутив ещё не опубликован.
+Файлы не подписаны Authenticode. Публичные пакеты: https://github.com/abobafrog/orium-releases.
 Перед запуском сверьте SHA256 файла с доверенной копией контрольной суммы:
 Get-FileHash .\\orium-host.exe -Algorithm SHA256
 

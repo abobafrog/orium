@@ -16,6 +16,30 @@
 
 > **Developer alpha.** The basic SSH → tmux → localhost flow has been tested on a physical iPhone. New features have separate acceptance limits. Linux CI does not establish iOS or Windows runtime acceptance. See [TESTING](TESTING.md); detailed engineering documents currently use Russian.
 
+## The idea
+
+Your working environment stays on your computer: processes, tools and web servers keep running there. The iPhone becomes a native window into that environment, with a terminal, project browser and telemetry.
+
+ORIUM has three parts: the **workspace** on the phone, the **Host** on your computer and **byte delivery** over direct LAN or a self-hosted relay. SSH authenticates endpoints; a relay address or discovered LAN host is not proof of the computer's identity.
+
+## A workflow at a glance
+
+| Task | Flow |
+|---|---|
+| Continue work | Attach to tmux and return to the running process |
+| Open a dev server | Explicitly approve a loopback port and open it in WKWebView |
+| Check the host | Read actual metrics, processes and recorded history |
+| Investigate a problem | Inspect Git status, ports, Docker inventory or HTTP Doctor |
+| Recover from a disconnect | Repeat SSH pin/auth and reattach tmux without replaying old input |
+
+## Why ORIUM
+
+- **Native workspace.** SwiftUI, SwiftTerm and WKWebView present each task directly.
+- **One trust model.** LAN and relay change delivery while preserving SSH host-key and device-key authentication.
+- **Tools beside your work.** Terminal, localhost projects, monitoring and read-only inspection in one app.
+- **Your infrastructure.** Self-host the relay; installers work locally without contacting it.
+- **Bounded resources.** Shared collection, bounded queues and explicit cancellation, with short measured samples below.
+
 ## Features
 
 | Tool | Implemented | Validation and limits |
@@ -107,6 +131,7 @@ Requirements: Git, **Rust 1.95.0** and platform build tools. Native UI builds re
 git clone https://github.com/abobafrog/orium.git
 cd orium
 rustup toolchain install 1.95.0 --profile minimal --component rustfmt --component clippy
+rustup override set 1.95.0
 cargo +1.95.0 build --workspace --locked
 ```
 

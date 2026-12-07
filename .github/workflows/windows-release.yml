@@ -6,6 +6,11 @@ on:
         description: Exact reviewed source commit (40 lowercase hex digits)
         required: true
         type: string
+      release_version:
+        description: Per-user installation version (must match the package version)
+        required: true
+        default: 0.1.0-alpha.20261207.3
+        type: string
 permissions:
   contents: read
 jobs:
@@ -19,9 +24,11 @@ jobs:
       - name: Validate source revision
         env:
           ORIUM_SOURCE_REVISION: ${{ inputs.source_revision }}
+          ORIUM_RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
           [[ "$ORIUM_SOURCE_REVISION" =~ ^[0-9a-f]{40}$ ]]
           test "$(git rev-parse HEAD)" = "$ORIUM_SOURCE_REVISION"
+          [[ "$ORIUM_RELEASE_VERSION" =~ ^[0-9][A-Za-z0-9.-]{0,63}$ ]]
       - name: Install pinned Rust and cross compiler
         run: |
           rustup toolchain install 1.95.0 --profile minimal --target x86_64-pc-windows-gnu
@@ -29,7 +36,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64
       - name: Cross-build x86_64 Windows Host
         env:
-          ORIUM_HOST_BUILD_ID: ${{ inputs.source_revision }}
+          ORIUM_HOST_BUILD_ID: ${{ inputs.release_version }}
         run: cargo +1.95.0 build --release --locked -p zvyaz-mac-agent --bin orium-host --target x86_64-pc-windows-gnu --jobs 2
       - name: Record provenance (no Windows runtime acceptance)
         run: |

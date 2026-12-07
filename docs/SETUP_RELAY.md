@@ -16,7 +16,7 @@ Relay доставляет непрозрачный SSH stream. Он не зав
 
 `deploy/compose.yaml`, `deploy/Caddyfile` и `deploy/zvyaz-relay.service` — шаблоны для собственной инфраструктуры. У них могут отличаться внутренние порты; согласуйте endpoint Caddy с фактическим bind relay. Admin interface не выставляется наружу. `serve` принимает numeric loopback bind, не wildcard.
 
-Сначала выполните `cargo run --locked -p zvyaz-relay -- --help` и изучите provision/revoke/backup команды. Выполняйте admin операции только внутри доверенного SSH. Bootstrap files создавайте с `0600`/create-new; не передавайте tokens через URL и не публикуйте их в логах.
+Сначала изучите CLI usage в `crates/relay-server/src/main.rs`: `serve`, `provision`, `rotate`, `revoke`; дополнительные операции backup описаны в коде store. Выполняйте admin операции только внутри доверенного SSH. Bootstrap files создавайте с `0600`/create-new; не передавайте tokens через URL и не публикуйте их в логах.
 
 ## Приёмка
 

@@ -1,6 +1,6 @@
 # Транспорт и сеть
 
-Remote: iPhone WSS → Caddy → loopback Axum → Mac WSS → helper → loopback OpenSSH. Оба устройства создают исходящие соединения. Разрешены только WSS URLs без userinfo/query/fragment/path; `ws://` возможен только для numeric loopback в локальных тестах. TLS trust не подменяется. В приложении нет VPN-профиля/Network Extension и зависимости от Tailscale.
+Relay-путь: iPhone WSS → Caddy → loopback Axum → Mac WSS → helper → loopback OpenSSH. Оба устройства создают исходящие соединения. Разрешены только WSS URLs без userinfo/query/fragment/path; `ws://` возможен только для numeric loopback в локальных тестах. TLS trust не подменяется. В приложении нет VPN-профиля/Network Extension и зависимости от Tailscale.
 
 URL протокола: `/v1/stream/ROUTE/mac` либо `/phone`. Credential передаётся только в Authorization header. После аутентификации первая сторона ждёт вторую; обе получают versioned READY. Никаких SSH/VNC/HTTP plaintext payload через relay не отправляется. Ping/pong через 10 с, dead peer detection около 35–45 с, peer wait до 60 с; stalls на relay ограничены 10 с. Окончание любой стороны закрывает всю пару. Повторный role на активном route не вытесняет прежнюю сессию.
 
@@ -18,6 +18,6 @@ Localhost: каждый approved Mac port получает случайный iP
 - WebView ephemeral: cookies не гарантируются после его закрытия. При reconnect local port меняется; WebView нужно открыть заново. Полноценные browser controls/история/restore пока не реализованы.
 - TCP tunnel listener доступен другим процессам того же iPhone в пределах системной модели доступа к loopback. Случайный порт не является аутентификацией; не открывайте через него чувствительные local admin services. Native bridge отсутствует.
 
-VPN/network changes: приложение ждёт восстановления обычной сетевой доступности и пересоздаёт TCP/WSS/SSH. Специального NWPathMonitor в alpha нет; смена сети обнаруживается по ошибкам/heartbeat, поэтому восстановление не мгновенное. Kill switch, блокировку домена/WSS/LAN приложение не обходит. Матрица реальных VPN ещё не выполнена.
+VPN/network changes: NWPathMonitor и ошибки/heartbeat помогают обнаружить смену сети; приложение пересоздаёт transport и pinned SSH. Это не гарантия мгновенного восстановления. Kill switch и блокировки домена/WSS/LAN не обходятся. Базовые LTE/Wi-Fi сценарии проверены с активным VPN; универсальная VPN matrix не выполнена.
 
-Helper не определяет, выключен ли Mac: отсутствие связи означает только недоступность. Прямой LAN путь, discovery и выбор transport ещё не реализованы; нынешний loopback WS — тестовый режим, а не готовый LAN-доступ.
+Helper не определяет, выключен ли Mac: отсутствие связи означает только недоступность. Прямой LAN transport и discovery реализованы. Discovery не заменяет проверку host key. LAN/relay используют общий async byte stream; смена доставки не меняет endpoint trust.

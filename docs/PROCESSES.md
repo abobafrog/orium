@@ -1,5 +1,9 @@
-# Процессы Mac: read-only snapshot
+# Процессы
 
-До 40 процессов текущего SSH account, отсортированных штатным ps по CPU. PID/%CPU/RSS KiB/comm, без argv/environment, root и глобальных привилегий. Фиксированная shell-команда (id -u — numeric UID текущего SSH user), user input не интерполируется. Имя/путь executable может содержать персональные данные: только RAM, не safe reports/history. CPU ps — оценка системного ps, не обещание instantaneous sampler. RSS — resident memory, не Memory Pressure. Снимок по кнопке, поиск в полученных 40 строках, timestamp; disconnected/stale обозначены. Kill не реализован: потребуется PID start-time verification, policy protected processes и confirmation.
+macOS native collector возвращает ограниченный список процессов текущего аккаунта с PID, start time, CPU/RSS и именем, без произвольного argv/environment. Native UI поддерживает страницы/обновление; stale snapshots помечаются временем.
 
-Общий snapshot worker 8 s/8 KiB/один job, нужен один свободный SSH channel из4. Никаких изменений системных служб/VPN. Проверки local ps и real SSH fixture, Rust checks, Swift builds/Simulator и физическая приёмка отдельно.
+Подтверждённое завершение использует SIGTERM и kernel audit-token PID-version matching. Перед сигналом повторно проверяются UID, PID/start time и защищённые процессы/предки. Нет plain kill(pid), force kill, process-group или root/private-API fallback. На iPhone подтверждение связано с epoch текущей сессии и свежим снимком.
+
+Старый bounded SSH snapshot остаётся отдельным read-only adapter; Linux process view использует соответствующий OS adapter. Наличие списка не означает наличие native process control на каждой платформе.
+
+Локальные negative/stale/permission tests выполнены. Новая физическая device matrix process actions ещё не принята; [TESTING](../TESTING.md). Терминал сам по себе обладает shell-правами аккаунта, которые этот UI не ограничивает.
