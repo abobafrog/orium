@@ -13,6 +13,9 @@ on:
       - 'tests/**'
       - '.github/workflows/swift-tools.yml'
   workflow_dispatch:
+concurrency:
+  group: swift-tools-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -30,7 +33,7 @@ jobs:
           python3 tests/test-qr-issuer.py
           python3 tests/test-windows-package.py
   swift:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
