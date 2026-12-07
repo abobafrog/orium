@@ -41,4 +41,4 @@ python3 -m venv .local/charts
 .local/charts/bin/python scripts/render-readme-charts.py
 ```
 
-Генератор не запускает benchmarks и не подменяет измерения. Для новой пробы используйте `scripts/measure-native-monitor.py --help`, сохраните hash бинарника, OS/архитектуру, длительность и ограничения. Не публикуйте сырые paths, device IDs или профили.
+Генератор не запускает benchmarks и не подменяет измерения. Изолированные и пассивные ресурсные пробы описаны в [RESOURCE_TESTING](docs/RESOURCE_TESTING.md). Для новой пробы используйте `scripts/measure-native-monitor.py --help`, сохраните hash бинарника, OS/архитектуру, длительность и ограничения. Не публикуйте сырые paths, device IDs или профили.

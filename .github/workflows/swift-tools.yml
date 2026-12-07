@@ -1,0 +1,50 @@
+name: Swift and tooling checks
+on:
+  push:
+    paths:
+      - 'apps/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - '.github/workflows/swift-tools.yml'
+  pull_request:
+    paths:
+      - 'apps/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - '.github/workflows/swift-tools.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tooling:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Packaging and measurement unit tests
+        run: python3 -m unittest discover -s scripts/tests -p 'test_*.py'
+      - name: Private bootstrap and restricted QR preparation
+        run: |
+          python3 tests/bootstrap.py
+          python3 tests/test-prepare-qr.py
+          python3 tests/test-qr-issuer.py
+          python3 tests/test-windows-package.py
+  swift:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Native macOS Swift build and package tests
+        run: |
+          swift --version
+          swift build --package-path apps/macos -c release --scratch-path .build/mac-release
+          swift test --package-path apps/macos --scratch-path .build/mac-tests
+      - name: Device authorization, resume and automatic connection policies
+        run: |
+          mkdir -p .build/policies
+          swiftc -warnings-as-errors apps/ios/Zvyaz/DeviceAuthorizationLease.swift apps/ios/Zvyaz/Profiles.swift tests/device-authorization.swift -o .build/policies/authorization
+          .build/policies/authorization
+          swiftc -warnings-as-errors apps/ios/Zvyaz/ForegroundResumePolicy.swift tests/resume-policy.swift -o .build/policies/resume
+          .build/policies/resume
+          swiftc -warnings-as-errors apps/ios/Zvyaz/AutoConnectionPolicy.swift tests/auto-connection.swift -o .build/policies/automatic
+          .build/policies/automatic

@@ -63,4 +63,10 @@ python3 scripts/check-public-tree.py
 
 macOS app build прошёл; Swift package: 9 tests executed, 1 explicitly skipped, 0 failures. iOS Simulator build и signed iphoneos build 3 прошли. Первый Simulator прогон: 26 tests, 24 passed, 2 failed (WebKit process signal kill и UI test tap по частично видимому switch). UI test исправлен: прокрутка до полного появления switch. Targeted повтор WebKit + двух auth unit checks + UI persistence: 4/4 passed, 0 failures. Остальные 22 test cases не повторялись после изменения только UI test scroll.
 
-На физический iPhone обновление пока не установлено: доступна только запись Simulator, а известный physical device unavailable. Попытка installation в Simulator через device CLI отклонена по platform mismatch и не меняла телефон. Полная физическая проверка Face ID → lock/background → resume, expiry, Stop, смены профиля и rejection остаётся pending. Успех сборки и ускоренный clock-policy test не выдаются за 30-минутную приёмку на устройстве.
+После подключения ранее сопряжённого физического iPhone build 3 установлен поверх приложения и запущен. Bundle version сверена через device API; application identity и Keychain groups совпадают с build 2. Приложение не удалялось, профили не редактировались. Владелец подтвердил, что возврат без повторного Face ID работает. Ранее ошибочная попытка installation в Simulator отклонена по platform mismatch и телефон не меняла. Полная физическая проверка точного 30-минутного expiry, Stop, смены профиля и rejection ещё pending; короткое подтверждение владельца и ускоренный clock-policy test их не заменяют.
+
+## Повторная локальная проверка восстановления
+
+После build 3 прошли: Core end-to-end 15/15, transport unit tests 12/12 и два opt-in integration tests со stock OpenSSH/tmux. Они используют временные numeric loopback endpoints, отдельные ключи/authorized_keys/tmux socket и не меняют системный SSH или VPN. Внешний relay fixture env отключён только для этих subprocess tests.
+
+Добавлен workflow `swift-tools.yml`: Python packaging/resource/parser/bootstrap/QR tests на Ubuntu и macOS Swift build/package tests + iOS-independent authorization/resume/startup policies на macOS 26. Этот job не является iOS/Simulator build и не заменяет физический iPhone. Ресурсные пробы запускаются отдельно по [методике](docs/RESOURCE_TESTING.md).

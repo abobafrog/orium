@@ -26,3 +26,9 @@ Ad-hoc не подтверждает издателя и не заменяет D
 Актуальные размеры: [PERFORMANCE](../PERFORMANCE.md) и [JSON](benchmarks/2026-12-07.json). Разный состав платформ/toolchains нельзя выдавать за чистое сравнение сжатия.
 
 Порядок: clean committed source → prepare-release → verify-release → stage-release-downloads → review → prerelease. Скрипты packaging сами ничего не публикуют и не запускают Host.
+
+## Сжатие старых локальных build snapshots
+
+28 предыдущих снимков `.app`/`.xcframework` сохранены в приватных ZIP с manifest/hash. Перед удалением каждого несжатого снимка архив распакован в отдельную папку: проверены bytes, file permissions, symlink targets, extended attributes и тот же результат codesign verification. Текущие apps, iPhone builds 2/3, profiles, Keychain и working framework не затронуты.
+
+Суммарные file bytes резервных снимков: 2 000 110 445 → 794 682 559; это около 1,2 GB меньше файлов, а не гарантированное увеличение APFS free space на ту же величину. Shared extents/snapshots и параллельная работа ОС влияют на фактическое свободное место. Restore instructions и manifests сохранены рядом с приватными архивами и не публикуются.
