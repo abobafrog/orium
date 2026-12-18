@@ -1,167 +1,121 @@
-<p align="center"><a href="README.en.md">English</a> · <b>Русский</b></p>
+**English** · [Русский](./README.ru.md)
 
-![ORIUM — Beyond distance](docs/assets/hero.svg)
-
+<h1 align="center">
+  <img src="./assets/brand/ORIUM-master.png" width="100" alt=""><br>
+  ORIUM
+</h1>
+<p align="center"><strong>Your Mac, anywhere.</strong></p>
 <p align="center">
-<a href="https://github.com/abobafrog/orium/actions/workflows/checks.yml"><img alt="Rust checks" src="https://github.com/abobafrog/orium/actions/workflows/checks.yml/badge.svg" /></a>
-<a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-8caee0" /></a>
-<img alt="Developer alpha" src="https://img.shields.io/badge/status-developer%20alpha-e6b86a" />
-<img alt="Rust 1.95" src="https://img.shields.io/badge/Rust-1.95-d6a074" />
-<img alt="Swift" src="https://img.shields.io/badge/Swift-native%20UI-f08062" />
+  <img alt="Developer alpha" src="https://img.shields.io/badge/status-developer_alpha-995B19">
+  <img alt="iOS 17+" src="https://img.shields.io/badge/iOS-17%2B-345784">
+  <a href="./LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/license-Apache_2.0-405B58"></a>
 </p>
 
-**Ваш компьютер — с собой на iPhone.** ORIUM соединяет терминал, локальные веб-проекты и инструменты наблюдения в одном нативном рабочем пространстве. Прямой LAN и собственный relay доставляют один и тот же SSH-поток с обязательной проверкой ключа хоста.
+ORIUM is a native, open-source iPhone app for working on your Mac remotely. Pick up a terminal session, transfer files over SFTP, check memory use or preview a local web app without exposing its port to the internet.
 
-[Установить](#установка) · [Возможности](#возможности) · [Архитектура](#архитектура) · [Измерения](#измерения) · [Сборка](#сборка-из-исходников) · [Roadmap](ROADMAP.md)
+**[Get started](#get-started)** · [Architecture](#architecture) · [Self-hosting](#self-hosting) · [Limitations](#limitations)
 
-> **Developer alpha.** Базовый путь SSH → tmux → localhost проверен на физическом iPhone. Новые функции имеют отдельные границы проверки; зелёный Linux CI не означает приёмку iOS или Windows. Подробности — в [TESTING](TESTING.md).
+## Screenshots
 
-## Идея проекта
+<p align="center">
+  <a href="./docs/assets/screenshots/home.png"><img width="31%" src="./docs/assets/screenshots/home.png" alt="First connection"></a>
+  <a href="./docs/assets/screenshots/terminal.png"><img width="31%" src="./docs/assets/screenshots/terminal.png" alt="Terminal preferences"></a>
+  <a href="./docs/assets/screenshots/files.png"><img width="31%" src="./docs/assets/screenshots/files.png" alt="SFTP upload"></a>
+</p>
 
-Рабочая среда остаётся на вашем компьютере: процессы, инструменты и веб-серверы продолжают работать там же. iPhone становится нативным окном в эту среду — с терминалом, браузером проектов и телеметрией.
+<p align="center">
+  <a href="./docs/assets/screenshots/memory.png"><img width="31%" src="./docs/assets/screenshots/memory.png" alt="Memory usage"></a>
+  <a href="./docs/assets/screenshots/tools.png"><img width="31%" src="./docs/assets/screenshots/tools.png" alt="Developer tools"></a>
+  <a href="./docs/assets/screenshots/projects.png"><img width="31%" src="./docs/assets/screenshots/projects.png" alt="Local projects"></a>
+</p>
 
-ORIUM объединяет три части: **рабочее пространство** на телефоне, **Host** у владельца компьютера и **доставку байтов** напрямую по LAN или через собственный relay. Доверие проверяет SSH на конечных устройствах; адрес relay и найденный LAN host сами по себе не подтверждают личность компьютера.
+<details>
+<summary>View macOS Host</summary>
 
-## Сценарий на одном экране
+![ORIUM Host](./docs/assets/screenshots/host.png)
 
-| Задача | Как это работает |
-|---|---|
-| Продолжить работу | Подключиться к tmux и вернуться к запущенному процессу |
-| Открыть dev-сервер | Явно разрешить loopback-порт и открыть проект в WKWebView |
-| Проверить состояние | Посмотреть реальные метрики, процессы и сохранённую историю |
-| Разобраться в проблеме | Открыть Git status, порты, Docker inventory или HTTP Doctor |
-| Вернуться после разрыва | Повторить SSH pin/auth и восстановить tmux без повтора старого ввода |
+</details>
 
-## Почему ORIUM
+*The current UI is in Russian. Screenshots come from iOS Simulator and isolated SwiftUI views. The transfer and memory panels use test data.*
 
-- **Нативный рабочий интерфейс.** SwiftUI, SwiftTerm и WKWebView вместо пересылки всего рабочего стола для каждой задачи.
-- **Одна модель доверия.** LAN и relay меняют доставку, сохраняя проверку SSH host key и ключа устройства.
-- **Наблюдаемость рядом с работой.** Терминал, localhost-проекты, мониторинг и read-only инструменты в одном приложении.
-- **Своя инфраструктура.** Relay можно разместить самостоятельно; установщики работают локально без обращения к нему.
-- **Ограниченные ресурсы.** Shared collector, bounded queues и явная отмена; фактические короткие измерения приведены ниже.
+## Features
 
-## Возможности
+- **[Terminal](./docs/TERMINAL_SESSIONS.md)** — run a shell in SwiftTerm, switch between tabs and reattach to a running tmux session after a disconnect.
+- **[Files](./docs/SFTP.md)** — browse folders, upload from iPhone and save downloads to Files. Send text in either direction with an explicit clipboard action.
+- **Local projects** — open an approved loopback port in WKWebView and inspect a page with [Pocket DevTools](./docs/POCKET_DEVTOOLS.md).
+- **Monitoring** — check CPU, memory, history and [processes](./docs/PROCESSES.md). Inspect [Git](./docs/GIT_CENTER.md), [ports](./docs/PORT_INSPECTOR.md) and [Docker](./docs/REMOTE_DOCKER.md) without leaving the app.
+- **Mac preview** — request a single screenshot with macOS permission. There is no live desktop or mouse control.
 
-| Инструмент | Что уже реализовано | Проверка и границы |
-|---|---|---|
-| Терминал | SwiftTerm, настоящий PTY, до четырёх вкладок, специальные клавиши и вставка | Две вкладки и восстановление процесса tmux проверены на iPhone; нагрузка четырёх renderer ещё впереди |
-| Подключение | LAN discovery, прямой транспорт, fallback через WSS relay, SSH host pin, повторное подключение | Базовые LAN/relay и LTE/Wi-Fi проверены на iPhone с включённым VPN |
-| Веб-проекты | SSH forwarding разрешённых loopback-портов, WKWebView, локальные названия проектов | localhost проверен на iPhone; совместимость HMR/CORS зависит от проекта |
-| Мониторинг | Общий Rust collector, CPU/RAM, процессы, диски, сеть и доступные метрики ОС | Живые основные метрики проверены на iPhone; поддержка метрик различается по ОС |
-| История и оповещения | SQLite schema 2, графики, экспорт, локальные правила и события | Новая история и правила проверены локально; полная приёмка на устройствах ещё нужна |
-| Процессы и память | Нативный список, top RAM и завершение выбранного процесса с подтверждением; Happ и подключение защищены | Локальные проверки; действия требуют отдельного подтверждения в UI |
-| Файлы | SFTP: папки, потоковая загрузка и скачивание, прогресс/отмена | Локальные stock OpenSSH и pinned SSH tests; физическая приёмка iPhone ещё нужна. [Границы](docs/SFTP.md) |
-| Git | Read-only status, история, ветки и ограниченные отчёты через отдельный helper | Базовое чтение проверено на iPhone; полная матрица diff ещё не принята |
-| Инструменты разработчика | Инспектор портов, HTTP Doctor, Pocket DevTools, Docker inventory, быстрые команды | Реализованы; набор локальных проверок не заменяет полную device matrix |
-| Экран Mac | Разовый ограниченный JPEG preview с явным разрешением macOS | Проверен на iPhone; видеопотока и управления мышью нет |
-| Виджеты и Dynamic Island | WidgetKit, состояние соединения, CPU Live Activity | Локальная сборка и Simulator; физический iPhone ещё требуется |
-| APNs | Регистрация и provider с ключом в Keychain | Подготовлено; доставка не принята. Нужна платная Apple Developer Program; Personal Team по умолчанию без APNs |
-| Host | Нативный macOS UI, Linux CLI/collector/history, Windows CLI и необязательная GUI | Последние Linux/Windows установщики требуют отдельной проверки на пользовательских ОС |
+## Architecture
 
-В исходниках добавлены [нативный Windows snapshot и менеджер доверенных устройств Mac](docs/WINDOWS_MONITOR_AND_TRUST.md). Их границы приёмки отделены от публичной alpha; полноценный remote desktop остаётся в [плане](ROADMAP.md).
-
-## Установка
-
-Готовые пакеты и точные команды: **[ORIUM Releases](https://github.com/abobafrog/orium-releases)**.
-
-| Платформа | Пакет | Команда после получения и распаковки |
-|---|---|---|
-| macOS Apple Silicon | Полный offline ZIP | `bash ./install-macos.sh` |
-| Linux x86_64 | tar.gz | `bash ./install.sh` |
-| Windows x86_64 | ZIP | `.\orium-host.exe install` |
-| iPhone / iPad | Исходники и Xcode | [Сборка и настройка iOS](docs/SETUP_IPHONE.md) |
-
-Установка из локального пакета работает **без сети, relay и SSH к серверу**. Скачать пакет можно с GitHub или передать локально. Установщики не запускают приложение и не меняют SSH, firewall, VPN, автозапуск или PATH. Удалённое подключение настраивается отдельно.
-
-macOS public alpha подписана ad-hoc, без notarization; Windows — без Authenticode. Не отключайте системную защиту ради установки. iOS пока распространяется через собственную сборку; TestFlight/App Store не настроены. [Подробности и контрольные суммы](docs/OFFLINE_INSTALL.md).
-
-## Архитектура
+Your shell, files and web servers stay on the Mac. SwiftUI handles the interface and app lifecycle. The Rust core opens an SSH session over either route and checks the pinned host key on every connection.
 
 ```mermaid
-flowchart LR
-    UI["iPhone · SwiftUI / SwiftTerm / WKWebView"] --> FFI["C ABI"]
-    FFI --> Core["Rust Core · pinned SSH client"]
-    Core --> Stream["AsyncRead + AsyncWrite"]
-    Stream -->|LAN| Host["ORIUM Host"]
-    Stream -->|WSS| Relay["Собственный relay · непрозрачный поток"]
-    Relay -->|WSS| Host
-    Host -->|numeric loopback| SSH["Системный OpenSSH"]
-    SSH --> Tmux["PTY / tmux"]
-    SSH -->|разрешённые порты| Web["Локальные проекты и инструменты"]
+flowchart TD
+    Phone["iPhone · SwiftUI + Rust SSH"] <-->|LAN| Host["ORIUM Host · macOS"]
+    Phone <-->|WSS| Relay["Self-hosted relay"]
+    Relay <-->|WSS| Host
+    Host <-->|loopback| SSH["OpenSSH"]
+    SSH --> Shell["PTY / tmux"]
+    SSH --> Files["SFTP"]
+    SSH --> Web["localhost"]
 ```
 
-**SSH заканчивается на iPhone и компьютере.** Relay не расшифровывает SSH, не получает терминальный ввод, экран или содержимое сайтов. Он видит сетевые метаданные и может прервать связь. Начальный host pin нужно сверить независимым доверенным способом.
+The Host forwards bytes to a configured loopback SSH endpoint. SSH ends at OpenSSH on your Mac. The relay can see connection metadata and interrupt traffic, but it does not hold the SSH session keys. [Architecture notes](./ARCHITECTURE.md) · [Transport](./docs/NETWORKING.md)
 
-Swift отвечает за интерфейс, Keychain и жизненный цикл; Rust — за transport, SSH, ограниченные очереди, отмену и collector. Helper подключается только к явно настроенному numeric loopback SSH. Веб-туннели доступны только для разрешённых numeric loopback-портов.
+## Get started
 
-```text
-apps/ios/            SwiftUI, terminal, browser, widgets, Live Activity
-apps/macos/          Host UI, Git/screen helpers, optional APNs provider
-crates/core/         SSH sessions, PTY, tunnels, reconnect, pairing
-crates/transport/    bounded WebSocket ↔ async byte stream
-crates/protocol/     wire types, limits, private bootstrap files
-crates/mac-agent/    Host lifecycle, LAN, Linux/Windows adapters
-crates/monitor/      shared collector, history, rules, native OS adapters
-crates/relay-server/ routing, hashed credentials, revoke, health/metrics
-crates/ffi/         C interface for Swift
-crates/cli/         interactive reference client
-scripts/            build, local installers, verification
-```
+> **Developer alpha.** Start on a trusted LAN with a Mac you control. No external server is required for this setup. This branch is built from source. Most linked guides are in Russian.
 
-История монитора хранится на host по явному включению. Collector обслуживает bounded subscriptions; медленный consumer отключается. Пока действует запомненное подтверждение, при сворачивании ORIUM оставляет сеанс открытым. iOS может приостановить приложение или закрыть соединение. Face ID/код можно запоминать на 30 минут для того же профиля, включая блокировку телефона; Stop, смена профиля и перезапуск сбрасывают подтверждение. tmux сохраняет процесс, а новое соединение снова проходит SSH pin и авторизацию; накопленный ввод не воспроизводится.
+Use an Apple Silicon Mac with macOS 13 or later, Git, rustup, full Xcode with Swift 6, the iOS SDK, Simulator and Metal Toolchain. You need an iPhone running iOS 17 or later for a device install. These are deployment targets, not a list of tested OS versions.
 
-[Полная архитектура](ARCHITECTURE.md) · [Модель угроз](SECURITY.md) · [Сетевые ограничения](docs/NETWORKING.md)
-
-## Измерения
-
-![Наблюдавшийся пик RSS отдельного collector](docs/assets/collector-rss.svg)
-
-Реальный локальный regression: **четыре отдельные фазы по 60 секунд**, macOS Apple Silicon, release collector после исправления atomic history. Каждая фаза — новый процесс. Пик измерен выборкой `ps`, не непрерывным profiler. Это память **только collector**, без SwiftUI/SSH/терминала. Завершение после EOF в этих пробах: 2–8 мс. Это наблюдение, не гарантия задержки или предела RAM.
-
-![Размеры опубликованных пакетов](docs/assets/packages.svg)
-
-Размеры показывают отдельные загрузки, MB = 1 000 000 байт. macOS включает offline installer и DMG, Linux/Windows — свои host-пакеты. Это разные комплекты, а не сравнение эффективности ОС. Все функции соответствующих пакетов сохранены; одинаковые тексты лицензий объединены побайтно.
-
-[Методика, исходные числа и ограничения](PERFORMANCE.md) · [JSON измерений](docs/benchmarks/2026-12-07.json) · [Экономия места при сборке](docs/BUILD_STORAGE.md)
-
-## Сборка из исходников
-
-Нужны Git, **Rust 1.95.0** и системные инструменты компиляции. Для нативных UI — macOS со Swift 6 / полным Xcode и нужными SDK. Linux CI использует Ubuntu 24.04; release binary Linux собирается на Ubuntu 22.04. Поддержка старейших заявленных ОС отдельно не принята.
+### 1. Build the Mac and iPhone apps
 
 ```sh
-git clone https://github.com/abobafrog/orium.git
+git clone --branch codex/stabilize-v1 https://github.com/abobafrog/orium.git
 cd orium
-rustup toolchain install 1.95.0 --profile minimal --component rustfmt --component clippy
+rustup toolchain install 1.95.0 --profile minimal
 rustup override set 1.95.0
-cargo +1.95.0 build --workspace --locked
-```
-
-macOS Host, приватность путей сборки и ad-hoc подпись:
-
-```sh
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim
 ORIUM_PUBLIC_BUILD=1 bash scripts/build-macos.sh
+bash scripts/build-ios.sh
+open apps/ios/Zvyaz.xcodeproj
 ```
 
-iOS: [подготовить Rust targets и FFI](docs/SETUP_IPHONE.md), затем:
+Run these commands in a fresh checkout. The iOS script builds the Rust XCFramework and refuses to overwrite an existing one. The Mac build uses ad hoc signing. Copy `build/ORIUM Host.app` to Applications and open it. Building the app does not enable SSH. [Mac setup](./docs/SETUP_MAC.md) · [Offline packages](./docs/OFFLINE_INSTALL.md)
 
-```sh
-python3 scripts/generate-xcode-project.py --clean-signing
-bash scripts/build-ios-app.sh simulator
-```
+### 2. Install on iPhone
 
-Для физического iPhone выберите собственную signing team в Xcode. Не коммитьте её, provisioning profiles, ключи или профили доступа. APNs/App Groups включаются явно только для подходящей платной team. Инструкции: [Mac](docs/SETUP_MAC.md) · [iPhone](docs/SETUP_IPHONE.md) · [собственный relay](docs/SETUP_RELAY.md).
+In Xcode, resolve SwiftTerm, select your Apple team for the app and ORIUMActivity, and set unique bundle IDs with the extension ID prefixed by the app ID. Select your iPhone and run the Zvyaz scheme. Personal Team builds expire and need re-signing. Keep the same team and identifiers for updates. There is no App Store or TestFlight install for this branch. [Signing and build guide](./docs/SETUP_IPHONE.md)
 
-## Участие
+### 3. Connect to your Mac
 
-Начните с [CONTRIBUTING](CONTRIBUTING.md), [плана развития](ROADMAP.md) и [известных ограничений](docs/KNOWN_LIMITATIONS.md). Для bug report укажите платформу и шаги воспроизведения, предварительно удалив адреса, ключи, профили и персональные данные.
+1. Follow [Mac setup](./docs/SETUP_MAC.md) to prepare a dedicated OpenSSH endpoint on numeric loopback. Install tmux and enable the SFTP subsystem if you want file transfers.
+2. In Host, select the Mac’s LAN address and click **Включить LAN** (enable LAN). On iPhone, choose **Другие способы** (other methods) for manual setup. Create a device key, authorize only its public half on the Mac and verify the host fingerprint directly on the Mac. If you have configured the [QR issuer](./docs/QR_ENROLLMENT.md), you can use its invitation instead.
+3. Select the computer, connect and open the terminal. Try `pwd`. To preview a local web project, approve its specific loopback port first. [First connection](./docs/FIRST_CONNECTION.md)
 
-```sh
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
-python3 scripts/check-public-tree.py
-```
+## Self-hosting
 
-Тестам нужен loopback bind. Внешние подключения и изменения системных служб требуют отдельной настройки владельцем; VPN остаётся включённым.
+When your phone cannot reach the Mac directly, run [ORIUM Relay](./crates/relay-server) on a server you control. Configure TLS, issue separate credentials for the phone and Host, and start the Host helper. Both ends connect out over WSS. The example domain in the [deployment guide](./docs/SETUP_RELAY.md) is a placeholder.
 
-**Лицензия:** [Apache-2.0](LICENSE). Лицензии зависимостей включаются в release-пакеты. Название Zvyaz сохраняется в части внутренних module/bundle/wire identifiers для совместимости.
+## Security and privacy
+
+The iPhone keeps credentials in Keychain. Discovery alone does not establish trust. The shell and SFTP inherit the SSH account’s permissions. The home directory is a starting point, not a sandbox. Revoke access on the host when a device is lost. Deleting its local profile is insufficient.
+
+ORIUM has not had an independent security audit. Keep keys, QR invitations, profiles and terminal output out of public issues. [Threat model and private reporting](./SECURITY.md)
+
+## Limitations
+
+- **iPhone and Mac** are the primary targets. The basic SSH and tmux workflow has been tested on hardware. Locking the phone or switching networks can interrupt SSH. tmux keeps the process alive. ORIUM does not replay old input.
+- **[SFTP](./docs/SFTP.md)** needs a tmux workspace and one free channel out of four shared by terminal sessions, monitoring and files. Transfers stop in the background. A dropped connection can leave a hidden `.part` file. The per-file limit is 1 GiB.
+- **Experimental** — [Linux and Windows hosts](./docs/PORTABLE_HOST.md) have different capabilities. [Windows snapshots and trusted devices](./docs/WINDOWS_MONITOR_AND_TRUST.md), widgets, Live Activities and push delivery still need broader device testing. APNs requires an eligible paid team.
+
+## Roadmap and contributing
+
+Priorities include reconnecting after sleep, file transfers on unreliable networks and reproducible installs. See the [roadmap](./ROADMAP.md), [known limitations](./docs/KNOWN_LIMITATIONS.md), [test matrix](./TESTING.md) and [performance measurements](./PERFORMANCE.md).
+
+Read the [contribution guide](./CONTRIBUTING.md) before opening a pull request. For a bug report, include the OS version, connection type, steps to reproduce and what you observed. Specify whether you used a simulator or physical hardware.
+
+## License
+
+[Apache License 2.0](./LICENSE)

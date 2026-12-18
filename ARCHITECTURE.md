@@ -1,6 +1,6 @@
 # Архитектура ORIUM
 
-[README](README.md) · [English overview](README.en.md#architecture) · [Безопасность](SECURITY.md)
+[README](README.md) · [English overview](README.md#architecture) · [Безопасность](SECURITY.md)
 
 ## Один SSH поверх двух способов доставки
 

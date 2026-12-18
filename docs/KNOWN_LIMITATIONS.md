@@ -1,6 +1,6 @@
 # Известные ограничения
 
-Актуальная матрица: [README](../README.md#возможности) и [TESTING](../TESTING.md). Следующая работа: [ROADMAP](../ROADMAP.md).
+Актуальная матрица: [README](../README.ru.md#возможности) и [TESTING](../TESTING.md). Следующая работа: [ROADMAP](../ROADMAP.md).
 
 - Developer alpha без независимого security review, notarization и Authenticode.
 - Полная physical-device приёмка новой истории, alerts, process actions, widgets/Island/APNs не завершена. APNs требует платной team.
