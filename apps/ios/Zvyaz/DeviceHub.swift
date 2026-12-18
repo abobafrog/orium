@@ -3,6 +3,9 @@ import Combine
 
 struct DeviceRecord:Codable,Identifiable,Equatable {
     var id:UUID
+    var localizedName: String {
+        legacyStorage && name == "Мой Mac" ? L("My Mac") : name
+    }
     var name:String
     var group:String
     var legacyStorage:Bool
@@ -36,13 +39,19 @@ struct DeviceRegistry:Codable {
                 guard saved.valid else {throw HubError.invalid}
                 registry=saved;safeToWrite=true
             } else {safeToWrite=true;try persist(registry)}
-        } catch {self.error="Не удалось прочитать реестр устройств. Существующий профиль доступен; повреждённый реестр не перезаписывается."}
+        } catch {self.error=L("Couldn’t read the device list. The existing profile is available. The damaged list won’t be overwritten.")}
     }
     var selectedRecord:DeviceRecord {registry.devices.first{$0.id==registry.selected} ?? registry.devices[0]}
     var activeModel:ConnectionModel {model(for:selectedRecord)}
+    func refreshLocalizedNames() {
+        for record in registry.devices where record.legacyStorage {
+            models[record.id]?.displayName = record.localizedName
+        }
+    }
+
     func model(for record:DeviceRecord)->ConnectionModel {
         if let model=models[record.id] {return model}
-        let model=ConnectionModel(deviceID:record.id,legacyStorage:record.legacyStorage,displayName:record.name)
+        let model=ConnectionModel(deviceID:record.id,legacyStorage:record.legacyStorage,displayName:record.localizedName)
         models[record.id]=model
         model.load(allowAutomaticStartup:record.id==registry.selected);model.setForeground(foreground)
         subscriptions[record.id]=model.$status.removeDuplicates().sink{[weak self] value in
@@ -51,7 +60,7 @@ struct DeviceRegistry:Codable {
             else if self.onlineIDs.contains(record.id) {self.onlineIDs.remove(record.id)}
             if value=="connected",let index=self.registry.devices.firstIndex(where:{$0.id==record.id}) {
                 var updated=self.registry;updated.devices[index].lastConnected=Date()
-                do {try self.persist(updated);self.registry=updated}catch{self.error="Не удалось сохранить время подключения."}
+                do {try self.persist(updated);self.registry=updated}catch{self.error=L("Couldn’t save the connection time.")}
             }
         }
         return model
@@ -64,32 +73,32 @@ struct DeviceRegistry:Codable {
             try persist(updated)
             models.values.forEach { $0.forgetDeviceAuthorization() }
             registry=updated
-        }catch{self.error="Не удалось сохранить выбранное устройство."}
+        }catch{self.error=L("Couldn’t save the selected device.")}
     }
     func add(name:String,group:String) {
-        guard registry.devices.count<8 else {error="Можно сохранить до 8 устройств; одновременно подключить до 4.";return}
+        guard registry.devices.count<8 else {error=L("Save up to 8 devices and connect to 4 at once.");return}
         var updated=registry
         let record=DeviceRecord(id:UUID(),name:name.trimmingCharacters(in:.whitespacesAndNewlines),group:group.trimmingCharacters(in:.whitespacesAndNewlines),legacyStorage:false)
-        guard record.valid else {error="Укажите имя до 120 байт и группу до 64 байт без управляющих символов.";return}
+        guard record.valid else {error=L("Use up to 120 bytes for the name and 64 for the group. Avoid control characters.");return}
         updated.devices.append(record);updated.selected=record.id
         do {
             try persist(updated)
             models.values.forEach { $0.forgetDeviceAuthorization() }
             registry=updated;error=nil
-        }catch{self.error="Не удалось сохранить новое устройство."}
+        }catch{self.error=L("Couldn’t save the new device.")}
     }
     func rename(_ record:DeviceRecord,name:String,group:String) {
         guard let index=registry.devices.firstIndex(where:{$0.id==record.id}) else{return}
         var updated=registry;updated.devices[index].name=name.trimmingCharacters(in:.whitespacesAndNewlines);updated.devices[index].group=group.trimmingCharacters(in:.whitespacesAndNewlines)
-        do {try persist(updated);registry=updated;models[record.id]?.displayName=updated.devices[index].name;error=nil}catch{self.error="Не удалось сохранить имя/группу; проверьте длину и Keychain."}
+        do {try persist(updated);registry=updated;models[record.id]?.displayName=updated.devices[index].localizedName;error=nil}catch{self.error=L("Couldn’t save the name or group. Check the length and Keychain access.")}
     }
     func toggle(_ record:DeviceRecord) {
         let target=model(for:record)
         if target.connectionRequested {target.disconnect();return}
-        guard models.values.filter({$0.connectionRequested}).count<4 else {error="Уже открыты 4 соединения. Отключите одно перед новым подключением.";return}
+        guard models.values.filter({$0.connectionRequested}).count<4 else {error=L("Four connections are already open. Disconnect one first.");return}
         Task { [weak self] in
             guard let self else{return}
-            guard self.models.values.filter({$0.connectionRequested}).count<4 else {self.error="Уже открыты 4 соединения.";return}
+            guard self.models.values.filter({$0.connectionRequested}).count<4 else {self.error=L("Four connections are already open.");return}
             await target.connect()
         }
     }

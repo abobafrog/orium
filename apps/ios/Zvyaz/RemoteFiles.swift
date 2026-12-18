@@ -131,7 +131,7 @@ final class RemoteFilesController: ObservableObject {
                 }
             }
             self?.cancellation = nil
-            self?.message = "Отмена не подтверждена. Проверьте папку на компьютере."
+            self?.message = L("Cancellation unconfirmed. Check the folder on your computer.")
         }
     }
 
@@ -149,7 +149,7 @@ final class RemoteFilesController: ObservableObject {
         cancellation?.cancel(); cancellation = nil
         let wasBusy = busy
         hasDirectory = false; entries = []; uploaded = nil
-        cancel(message: wasBusy ? "Передача прервана. После подключения запустите её заново; проверьте папку на компьютере." : nil, notifyRemote: false)
+        cancel(message: wasBusy ? L("Transfer interrupted. Check the destination folder and restart the transfer after reconnecting.") : nil, notifyRemote: false)
     }
     private func start(_ work: @escaping @MainActor () async throws -> Void) {
         guard !busy else { return }
@@ -180,19 +180,19 @@ final class RemoteFilesController: ObservableObject {
         let destination = destination ?? path
         start { [weak self] in
             guard let self else { return }
-            activity = "Открываем папку…"
+            activity = L("Opening folder…")
             try await refresh(destination)
         }
     }
     func childPath(_ name: String) -> String { path == "/" ? "/" + name : path + "/" + name }
     func upload(_ url: URL) {
-        guard hasDirectory else { message = "Сначала откройте папку на компьютере."; return }
+        guard hasDirectory else { message = L("Open a folder on your computer first."); return }
         let directory = path
         let destination = childPath(url.lastPathComponent)
         start { [weak self] in
             guard let self, LocalTransferFile.validName(url.lastPathComponent) else { throw Failure.invalid }
             uploaded = nil
-            activity = "Загрузка на компьютер: " + url.lastPathComponent
+            activity = L("Uploading to computer: ") + url.lastPathComponent
             let file = LocalTransferFile(); local = file
             let size = try await file.openSource(url)
             let opened = try await request(["op": "upload", "path": destination, "size": size])
@@ -217,7 +217,7 @@ final class RemoteFilesController: ObservableObject {
             do { try await refresh(directory) }
             catch {
                 try Task.checkCancellation()
-                message = "Файл загружен, но список папки не обновился. Путь указан в карточке загрузки."
+                message = L("File uploaded, but the folder didn’t refresh. See the upload card for the path.")
             }
         }
     }
@@ -230,7 +230,7 @@ final class RemoteFilesController: ObservableObject {
         let remotePath = directory == "/" ? "/" + entry.name : directory + "/" + entry.name
         start { [weak self] in
             guard let self, entry.kind == "file" else { throw Failure.invalid }
-            activity = "Скачивание на iPhone: " + entry.name
+            activity = L("Downloading to iPhone: ") + entry.name
             let file = LocalTransferFile(); local = file
             let url = try await file.openDestination(name: entry.name)
             let opened = try await request(["op": "download", "path": remotePath])
@@ -249,17 +249,17 @@ final class RemoteFilesController: ObservableObject {
                 progress = min(0.99, Double(offset) / Double(max(1, size)))
             }
             try await file.close(); try Task.checkCancellation(); download = url; progress = 1
-            message = "Файл скачан. Сохраните его в «Файлы»."
+            message = L("File downloaded. Save it to Files.")
         }
     }
     static func describe(_ error: Error) -> String {
         switch error {
-        case Failure.rejected("permission_denied"): return "SSH-аккаунту не разрешён доступ к файлу или папке."
-        case Failure.rejected("not_found"): return "Файл или папка не найдены. Обновите список."
-        case Failure.rejected("channel_busy"): return "Закройте одну вкладку терминала и повторите."
-        case Failure.rejected("timeout"): return "SFTP не ответил вовремя. Передача остановлена."
-        case Failure.interrupted, is CancellationError: return "Передача отменена."
-        default: return "Проверьте доступ к папке и поддержку SFTP."
+        case Failure.rejected("permission_denied"): return L("The SSH account can’t access this file or folder.")
+        case Failure.rejected("not_found"): return L("File or folder not found. Refresh the list.")
+        case Failure.rejected("channel_busy"): return L("Close a terminal tab and try again.")
+        case Failure.rejected("timeout"): return L("SFTP timed out. Transfer stopped.")
+        case Failure.interrupted, is CancellationError: return L("Transfer canceled.")
+        default: return L("Check folder permissions and SFTP support.")
         }
     }
 }

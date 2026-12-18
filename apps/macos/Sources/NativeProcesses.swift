@@ -52,33 +52,33 @@ struct NativeProcessesPanel: View {
     }
     var body: some View {
         VStack(alignment:.leading,spacing:14) {
-            TextField("PID или имя",text:$search).textFieldStyle(.roundedBorder)
+            TextField(L("PID or name"),text:$search).textFieldStyle(.roundedBorder)
             HStack {
-                Picker("Сортировка",selection:$sort) {Text("CPU").tag("cpu");Text("RSS").tag("rss");Text("Имя").tag("name");Text("PID").tag("pid")}
-                Picker("Состояние",selection:$state) {Text("Все").tag("all");Text("Running").tag("running");Text("Sleeping").tag("sleeping");Text("Stopped").tag("stopped")}
+                Picker(L("Sort By"),selection:$sort) {Text("CPU").tag("cpu");Text("RSS").tag("rss");Text(L("Name (alternate)")).tag("name");Text("PID").tag("pid")}
+                Picker(L("State"),selection:$state) {Text(L("All")).tag("all");Text(L("Running")).tag("running");Text(L("Sleeping")).tag("sleeping");Text(L("Stopped")).tag("stopped")}
             }
             if let inventory {
-                Text("Замер: \(inventory.date.formatted(date:.omitted,time:.standard)) · наблюдалось \(inventory.observed_processes) процессов аккаунта\(inventory.truncated ? "; результат ограничен" : "")").font(.caption).foregroundStyle(.secondary)
-                if !connected {Text("Сохранённый снимок, соединения нет.").font(.caption).foregroundStyle(.orange)}
+                Text(L("Sample: %@ · %@ account processes observed%@", "\(inventory.date.formatted(date:.omitted,time:.standard))", "\(inventory.observed_processes)", "\(inventory.truncated ? L(" (limited results)"): "")")).font(.caption).foregroundStyle(.secondary)
+                if !connected {Text(L("Saved snapshot. Disconnected.")).font(.caption).foregroundStyle(.orange)}
                 ForEach(rows) {p in
                     VStack(alignment:.leading,spacing:5) {
-                        HStack {Text(p.name.isEmpty ? "Без имени" : p.name).font(.subheadline.weight(.semibold)).lineLimit(1);Spacer();Text("PID \(p.pid)").font(.caption.monospaced())}
+                        HStack {Text(p.name.isEmpty ? L("Unnamed") : p.name).font(.subheadline.weight(.semibold)).lineLimit(1);Spacer();Text("PID \(p.pid)").font(.caption.monospaced())}
                         HStack {
                             if let cpu = p.cpu_percent {Text("CPU \(cpu,specifier:"%.1f")%")}
                             else {Text("CPU —")}
                             Spacer();Text("RSS \(ByteCountFormatter.string(fromByteCount:Int64(clamping:p.rss_bytes),countStyle:.binary))")
                         }.font(.caption.monospaced())
-                        HStack {Text(p.state);if let threads = p.threads {Text("· \(threads) потоков")};if let seconds = p.uptime_seconds {Text("· \(seconds/60) мин")}}.font(.caption2).foregroundStyle(.secondary)
-                        if let onTerminate {Button("Завершить (SIGTERM)",role:.destructive){onTerminate(p)}.disabled(!connected)}
+                        HStack {Text(p.state);if let threads = p.threads {Text(L("· %@ threads", "\(threads)"))};if let seconds = p.uptime_seconds {Text(L("· %@ min", "\(seconds/60)"))}}.font(.caption2).foregroundStyle(.secondary)
+                        if let onTerminate {Button(L("End Process (SIGTERM)"),role:.destructive){onTerminate(p)}.disabled(!connected)}
                     }.padding(12).background(.primary.opacity(0.035),in:RoundedRectangle(cornerRadius:12))
                 }
                 if let onPage {
                     HStack {
-                        if (inventory.after_pid ?? 0)>0 {Button("В начало"){onPage(0)}.disabled(!connected)}
-                        if let next=inventory.next_pid {Button("Следующая страница"){onPage(next)}.disabled(!connected)}
+                        if (inventory.after_pid ?? 0)>0 {Button(L("First Page")){onPage(0)}.disabled(!connected)}
+                        if let next=inventory.next_pid {Button(L("Next Page")){onPage(next)}.disabled(!connected)}
                     }
                 }
-                if rows.isEmpty {Text("Совпадений нет").foregroundStyle(.secondary)}
+                if rows.isEmpty {Text(L("No Matches (alternate)")).foregroundStyle(.secondary)}
             }
         }
     }
@@ -105,13 +105,13 @@ struct MemoryRecoveryPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Label("Освободить память", systemImage: "memorychip").font(.title2.weight(.semibold))
+                Label(L("Free Up Memory"), systemImage: "memorychip").font(.title2.weight(.semibold))
                 Spacer()
-                Button("Готово") { dismiss() }
+                Button(L("Done")) { dismiss() }
             }
-            Text("Выберите ненужный процесс. Завершение может привести к потере несохранённых данных. Happ и компоненты подключения защищены.").font(.callout).foregroundStyle(.secondary)
+            Text(L("Select a process you no longer need. Ending it can discard unsaved changes. Happ and connection components are protected.")).font(.callout).foregroundStyle(.secondary)
             HStack {
-                Button(busy ? "Получение…" : "Обновить список", action: onRefresh).disabled(!connected || busy)
+                Button(busy ? L("Receiving…") : L("Refresh List"), action: onRefresh).disabled(!connected || busy)
                 if busy { ProgressView().controlSize(.small) }
             }
             if let message { Text(message).font(.caption).foregroundStyle(.secondary) }
@@ -121,39 +121,39 @@ struct MemoryRecoveryPanel: View {
                         if let ranking {
                             let age = context.date.timeIntervalSince(ranking.date)
                             let fresh = abs(age) < 60
-                            Text("До 50 крупных процессов вашего аккаунта · \(ranking.date.formatted(date: .omitted, time: .standard))").font(.caption).foregroundStyle(.secondary)
-                            if !fresh { Text("Снимок устарел. Обновите список перед действием.").font(.caption).foregroundStyle(.orange) }
+                            Text(L("Up to 50 of your account’s largest processes · %@", "\(ranking.date.formatted(date: .omitted, time: .standard))")).font(.caption).foregroundStyle(.secondary)
+                            if !fresh { Text(L("Snapshot expired. Refresh the list before continuing.")).font(.caption).foregroundStyle(.orange) }
                             ForEach(ranking.processes) { process in
                                 let protected = ranking.protected_pids?.contains(process.pid) != false
                                 HStack(spacing: 12) {
                                     VStack(alignment: .leading, spacing: 5) {
-                                        Text(process.name.isEmpty ? "Без имени" : process.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                                        Text(process.name.isEmpty ? L("Unnamed") : process.name).font(.subheadline.weight(.semibold)).lineLimit(1)
                                         Text("PID \(process.pid) · RSS \(ByteCountFormatter.string(fromByteCount: Int64(clamping: process.rss_bytes), countStyle: .binary))").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                                     }
                                     Spacer()
-                                    if protected { Image(systemName: "lock.shield").foregroundStyle(.secondary).accessibilityLabel("Защищённый процесс") }
+                                    if protected { Image(systemName: "lock.shield").foregroundStyle(.secondary).accessibilityLabel(L("Protected Process")) }
                                     else {
-                                        Button("Завершить", role: .destructive) { selected = process; selectedConsent = consent; confirm = true }
+                                        Button(L("End Process (alternate)"), role: .destructive) { selected = process; selectedConsent = consent; confirm = true }
                                             .disabled(!connected || busy || !fresh)
                                     }
                                 }.padding(12).background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12))
                             }
-                            if ranking.processes.isEmpty { Text("Доступных процессов нет.") }
+                            if ranking.processes.isEmpty { Text(L("No processes available.")) }
                         } else if !busy {
-                            Text("Обновите список. Если компонент Host устарел, обновите его на Mac.").foregroundStyle(.secondary)
+                            Text(L("Refresh the list. If the Host helper is out of date, update it on the Mac.")).foregroundStyle(.secondary)
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            Text("Объём освобождённой памяти зависит от системы.").font(.caption2).foregroundStyle(.secondary)
+            Text(L("The amount of memory freed depends on the system.")).font(.caption2).foregroundStyle(.secondary)
         }.padding(20)
-        .confirmationDialog("Завершить \(selected?.name ?? "процесс")? Несохранённые данные могут быть потеряны.", isPresented: $confirm, titleVisibility: .visible) {
-            Button("Завершить процесс", role: .destructive) {
+        .confirmationDialog(L("End %@? Unsaved changes may be lost.", "\(selected?.name ?? L("process"))"), isPresented: $confirm, titleVisibility: .visible) {
+            Button(L("End Process"), role: .destructive) {
                 guard let selected, let selectedConsent, selectedConsent == consent, connected, !busy,
                       let ranking, ranking.permitsMemoryAction(selected, at: Date()) else { return }
                 onTerminate(selected, selectedConsent)
             }
-            Button("Отмена", role: .cancel) { selected = nil; selectedConsent = nil }
+            Button(L("Cancel (alternate)"), role: .cancel) { selected = nil; selectedConsent = nil }
         }
         .accessibilityIdentifier("memory.recovery")
     }

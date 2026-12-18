@@ -13,38 +13,38 @@ struct QuickCommandsView: View {
     var body: some View {
         List {
             Section {
-                Text("Перед запуском оставьте выбранный терминал на пустом приглашении оболочки, вне редактора или интерактивной программы. Любая команда может изменять файлы или запускать процессы — каждый запуск требует подтверждения.").font(.caption)
-                Button("Добавить команду", systemImage: "plus") { draft = QuickCommand(title: "", command: "", directory: "") }.disabled(records.count >= 8 || model.profile.host_fingerprint.isEmpty)
-                Text("Выбранная вкладка: \(model.selectedSession?.definition.name ?? "нет")").font(.caption.monospaced())
+                Text(L("Leave the selected terminal at an empty shell prompt, outside any editor or interactive program. Commands can change files or start processes. You’ll be asked to confirm each run.")).font(.caption)
+                Button(L("Add Command"), systemImage: "plus") { draft = QuickCommand(title: "", command: "", directory: "") }.disabled(records.count >= 8 || model.profile.host_fingerprint.isEmpty)
+                Text(L("Selected tab: %@", "\(model.selectedSession?.definition.name ?? L("none"))")).font(.caption.monospaced())
             }
             if let failure { Text(failure).foregroundStyle(.orange) }
-            if records.isEmpty { Text("Сохранённых команд пока нет") }
+            if records.isEmpty { Text(L("No saved commands yet")) }
             ForEach(records) { record in
                 Section(record.title) {
                     Text(record.input.trimmingCharacters(in: .newlines)).font(.caption.monospaced()).textSelection(.enabled)
-                    Button("Выполнить…") {
+                    Button(L("Run…")) {
                         guard let tab = model.selectedSession, model.terminalReady(tab) else { return }
                         pending = Pending(command: record, tab: tab, epoch: tab.epoch)
                     }.disabled(!model.connected || model.selectedSession?.state != "connected")
-                    HStack { Button("Изменить") { draft = record }; Spacer(); Button("Удалить", role: .destructive) { deleting = record.id } }
+                    HStack { Button(L("Edit")) { draft = record }; Spacer(); Button(L("Delete"), role: .destructive) { deleting = record.id } }
                 }
             }
-        }.scrollContentBackground(.hidden).background(ZBackdrop()).navigationTitle("Быстрые команды").navigationBarTitleDisplayMode(.inline).onAppear { load() }
+        }.scrollContentBackground(.hidden).background(ZBackdrop()).navigationTitle(L("Quick Commands")).navigationBarTitleDisplayMode(.inline).onAppear { load() }
             .sheet(item: $draft) { item in QuickCommandEditor(record: item) { value in
                 var updated = records
                 if let index = updated.firstIndex(where: { $0.id == value.id }) { updated[index] = value } else { updated.append(value) }
                 if save(updated) { draft = nil; return true }; return false
             } }
-            .alert("Выполнить на компьютере?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
-                Button("Отмена", role: .cancel) { pending = nil }
-                Button("Выполнить") {
+            .alert(L("Run on Computer?"), isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
+                Button(L("Cancel (alternate)"), role: .cancel) { pending = nil }
+                Button(L("Run")) {
                     guard let current = pending else { return }; pending = nil
-                    guard current.command.valid, model.terminalReady(current.tab), current.tab.epoch == current.epoch, model.selectedSession === current.tab else { failure = "Подключение или вкладка изменились. Команда не отправлена."; return }
+                    guard current.command.valid, model.terminalReady(current.tab), current.tab.epoch == current.epoch, model.selectedSession === current.tab else { failure = L("The connection or tab changed. The command wasn’t sent."); return }
                     model.send(Data(current.command.input.utf8), to: current.tab)
                     onNavigate(.terminal)
                 }
-            } message: { Text("Вкладка: \(pending?.tab.definition.name ?? "")\n\n\(pending?.command.input ?? "")\nВывод смотрите в терминале. После обрыва запуск не повторяется.") }
-            .confirmationDialog("Удалить сохранённую команду?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) { Button("Удалить", role: .destructive) { if let deleting { _ = save(records.filter { $0.id != deleting }) }; deleting = nil } }
+            } message: { Text(L("Tab: %@\n\n%@\nSee the terminal for output. Commands won’t run again after a disconnect.", "\(pending?.tab.definition.name ?? "")", "\(pending?.command.input ?? "")")) }
+            .confirmationDialog(L("Delete Saved Command?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) { Button(L("Delete"), role: .destructive) { if let deleting { _ = save(records.filter { $0.id != deleting }) }; deleting = nil } }
             .onChange(of: model.connected) { _, connected in if !connected { pending = nil } }
             .onChange(of: model.selectedTerminal) { _, _ in pending = nil }
             .onDisappear { pending = nil }
@@ -56,7 +56,7 @@ struct QuickCommandsView: View {
             let archive = try JSONDecoder().decode(QuickCommandArchive.self, from: data)
             guard archive.valid, archive.matches(model.profile) else { throw ArchiveError.invalid }
             records = archive.records
-        } catch { failure = "Не удалось прочитать команды из Keychain. Данные не изменены." }
+        } catch { failure = L("Couldn’t read commands from Keychain. Your data is unchanged.") }
     }
     private func save(_ updated: [QuickCommand]) -> Bool {
         do {
@@ -64,7 +64,7 @@ struct QuickCommandsView: View {
             guard archive.valid else { throw ArchiveError.invalid }
             let data = try JSONEncoder().encode(archive); guard data.count <= 65536 else { throw ArchiveError.invalid }
             try KeychainStore.save(data, account: account); records = updated; failure = nil; return true
-        } catch { failure = "Не удалось сохранить команды: проверьте лимиты и доступность Keychain."; return false }
+        } catch { failure = L("Couldn’t save commands. Check limits and Keychain access."); return false }
     }
     private enum ArchiveError: Error { case invalid }
 }
@@ -76,12 +76,12 @@ private struct QuickCommandEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                if failed { Text("Сохранение не удалось.").foregroundStyle(.orange) }
-                TextField("Название", text: $record.title)
-                TextField("Команда в одну строку", text: $record.command).textInputAutocapitalization(.never).autocorrectionDisabled()
-                TextField("Рабочая директория (необязательно)", text: $record.directory).textInputAutocapitalization(.never).autocorrectionDisabled()
-            }.navigationTitle("Команда").navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("Сохранить") { failed = !save(record) }.disabled(!record.valid) } }
+                if failed { Text(L("Couldn’t save.")).foregroundStyle(.orange) }
+                TextField(L("Name"), text: $record.title)
+                TextField(L("Single-line command"), text: $record.command).textInputAutocapitalization(.never).autocorrectionDisabled()
+                TextField(L("Working directory (optional)"), text: $record.directory).textInputAutocapitalization(.never).autocorrectionDisabled()
+            }.navigationTitle(L("Command")).navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Cancel (alternate)")) { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button(L("Save")) { failed = !save(record) }.disabled(!record.valid) } }
         }
     }
 }

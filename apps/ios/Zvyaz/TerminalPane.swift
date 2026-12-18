@@ -27,7 +27,7 @@ struct TerminalPane: UIViewRepresentable {
         terminal.inputAccessoryView = nil
         terminal.onPaste = { [weak controls, weak model, weak tab] text in
             guard let model, let tab, model.terminalReady(tab), model.selectedTerminal == tab.id else { return }; controls?.stagePaste(text, epoch: tab.epoch) }
-        terminal.accessibilityLabel = "Терминал \(tab.definition.name)"
+        terminal.accessibilityLabel = L("Terminal %@", "\(tab.definition.name)")
         controls.view = terminal
         terminal.terminalDelegate = coordinator
         terminal.onReply = { [weak model, weak tab] data in

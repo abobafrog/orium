@@ -24,15 +24,15 @@ private struct ConnectionWidgetView:View {
             if family == .accessoryCircular {
                 VStack{Image(systemName:fresh ? "checkmark.shield":"desktopcomputer");Text("ORIUM").font(.system(size:8))}
             }else if family == .accessoryInline {
-                Label("ORIUM · \(fresh ? "подтверждено":"открыть")",systemImage:"desktopcomputer")
+                Label("ORIUM · \(fresh ? L("verified"):L("open"))",systemImage:"desktopcomputer")
             }else {
                 VStack(alignment:.leading,spacing:8) {
                     Label("ORIUM",systemImage:"desktopcomputer").font(.headline)
                     if let value=entry.snapshot {
                         Text(value.name).font(.subheadline).lineLimit(1).privacySensitive()
-                        Text(fresh ? "Связь подтверждена":"Откройте для обновления").font(.caption)
+                        Text(fresh ? L("Connection verified"):L("Open to Refresh")).font(.caption)
                         Text(value.confirmedAt,style:.time).font(.caption2).foregroundStyle(.secondary)
-                    }else{Text("Открыть рабочее пространство").font(.caption)}
+                    }else{Text(L("Open Workspace")).font(.caption)}
                 }.frame(maxWidth:.infinity,alignment:.leading)
             }
         }.containerBackground(.fill.tertiary,for:.widget)
@@ -41,8 +41,8 @@ private struct ConnectionWidgetView:View {
 struct ORIUMConnectionWidget:Widget {
     var body:some WidgetConfiguration {
         StaticConfiguration(kind:ConnectionWidgetStore.kind,provider:ConnectionTimeline()){ConnectionWidgetView(entry:$0)}
-            .configurationDisplayName("ORIUM · подключение")
-            .description("Откройте ORIUM или посмотрите последний разрешённый снимок статуса.")
+            .configurationDisplayName(L("ORIUM · Connection"))
+            .description(L("Open ORIUM or view the last status snapshot you allowed."))
             .supportedFamilies([.systemSmall,.systemMedium,.accessoryCircular,.accessoryRectangular,.accessoryInline])
     }
 }

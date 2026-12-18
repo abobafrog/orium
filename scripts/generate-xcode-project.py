@@ -46,7 +46,7 @@ def render(value, depth=0):
     return json.dumps(str(value), ensure_ascii=False)
 
 
-sources = ["Zvyaz/" + p.name for p in sorted((ROOT / "apps/ios/Zvyaz").glob("*.swift"))] + ["../shared/KeychainStore.swift", "../macos/Sources/SystemMetrics.swift", "../macos/Sources/NativeProcesses.swift", "../macos/Sources/MonitorRules.swift"]
+sources = ["Zvyaz/" + p.name for p in sorted((ROOT / "apps/ios/Zvyaz").glob("*.swift"))] + ["../macos/Sources/Localization.swift", "../shared/KeychainStore.swift", "../macos/Sources/SystemMetrics.swift", "../macos/Sources/NativeProcesses.swift", "../macos/Sources/MonitorRules.swift"]
 refs, builds = [], []
 for path in sources:
     ref = obj(path, "PBXFileReference", lastKnownFileType="sourcecode.swift", path=path, sourceTree="<group>")
@@ -132,7 +132,7 @@ for config in target_configs + test_configs + unit_configs:
 activity_product=obj("activity-product","PBXFileReference",explicitFileType="wrapper.app-extension",path="ORIUMActivity.appex",sourceTree="BUILT_PRODUCTS_DIR")
 objects[products]["children"].append(activity_product)
 activity_builds=[]
-for path in ["Zvyaz/ConnectionActivityAttributes.swift","Zvyaz/ConnectionWidgetSnapshot.swift","ORIUMActivity/ORIUMActivity.swift","ORIUMActivity/ORIUMConnectionWidget.swift"]:
+for path in ["../macos/Sources/Localization.swift","Zvyaz/ConnectionActivityAttributes.swift","Zvyaz/ConnectionWidgetSnapshot.swift","ORIUMActivity/ORIUMActivity.swift","ORIUMActivity/ORIUMConnectionWidget.swift"]:
     ref=ident(path) if path in sources else obj(path,"PBXFileReference",lastKnownFileType="sourcecode.swift",path=path,sourceTree="<group>")
     if path not in sources: objects[main_group]["children"].append(ref)
     activity_builds.append(obj("activity-build:"+path,"PBXBuildFile",fileRef=ref))
@@ -149,6 +149,14 @@ for config in ["Debug","Release"]:
 activity_config_list=obj("activity-configs","XCConfigurationList",buildConfigurations=activity_configs,defaultConfigurationIsVisible="0",defaultConfigurationName="Release")
 activity_phase=obj("activity-sources","PBXSourcesBuildPhase",buildActionMask="2147483647",files=activity_builds,runOnlyForDeploymentPostprocessing="0")
 activity_target=obj("activity-target","PBXNativeTarget",name="ORIUMActivity",productName="ORIUMActivity",productReference=activity_product,productType="com.apple.product-type.app-extension",buildConfigurationList=activity_config_list,buildPhases=[activity_phase],dependencies=[],buildRules=[])
+activity_resources = obj("activity-resources", "PBXResourcesBuildPhase", buildActionMask="2147483647", files=[], runOnlyForDeploymentPostprocessing="0")
+objects[activity_target]["buildPhases"].append(activity_resources)
+for path in ["../shared/Localizable.xcstrings", "Zvyaz/InfoPlist.xcstrings"]:
+    ref = obj(path, "PBXFileReference", lastKnownFileType="text.json.xcstrings", path=path, sourceTree="<group>")
+    objects[main_group]["children"].append(ref)
+    phases = [resource_phase, activity_resources] if "Localizable" in path else [resource_phase]
+    for phase in phases:
+        objects[phase]["files"].append(obj(phase+path, "PBXBuildFile", fileRef=ref))
 activity_proxy=obj("activity-proxy","PBXContainerItemProxy",containerPortal=ident("project"),proxyType="1",remoteGlobalIDString=activity_target,remoteInfo="ORIUMActivity")
 activity_dependency=obj("activity-dependency","PBXTargetDependency",target=activity_target,targetProxy=activity_proxy)
 activity_embed=obj("activity-embed-build","PBXBuildFile",fileRef=activity_product,settings=dict(ATTRIBUTES=["RemoveHeadersOnCopy"]))
@@ -169,7 +177,7 @@ for configs,relative,is_app in [(target_configs,'Zvyaz',True),(activity_configs,
         if is_app and options.apns_environment:
             settings['SWIFT_ACTIVE_COMPILATION_CONDITIONS']=['$(inherited)','ORIUM_APNS_ENABLED']
 project = obj("project", "PBXProject", attributes=dict(LastUpgradeCheck="2720",TargetAttributes={ui_test_target:dict(TestTargetID=target)}), buildConfigurationList=project_config_list,
-              compatibilityVersion="Xcode 14.0", developmentRegion="ru", knownRegions=["ru", "en", "Base"],
+              compatibilityVersion="Xcode 14.0", developmentRegion="en", knownRegions=["en", "ru", "Base"],
               mainGroup=main_group, productRefGroup=products, projectDirPath="", projectRoot="", targets=[target,ui_test_target,unit_target,activity_target], packageReferences=[package])
 DEST.mkdir(exist_ok=True, parents=True)
 (DEST / "project.pbxproj").write_text("// !$*UTF8*$!\n" + render(dict(archiveVersion="1", classes={}, objectVersion="56", objects=objects, rootObject=project)) + "\n")

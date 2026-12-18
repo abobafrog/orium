@@ -12,34 +12,34 @@ struct WorkspacesView: View {
     var body: some View {
         List {
             Section {
-                Button("Создать пространство", systemImage: "plus") { draft = WorkspaceRecord(title: "", terminal: "zvyaz_" + String(UUID().uuidString.prefix(8)).lowercased(), note: "") }.disabled(records.count >= 8 || model.profile.host_fingerprint.isEmpty)
+                Button(L("Create Workspace"), systemImage: "plus") { draft = WorkspaceRecord(title: "", terminal: "zvyaz_" + String(UUID().uuidString.prefix(8)).lowercased(), note: "") }.disabled(records.count >= 8 || model.profile.host_fingerprint.isEmpty)
             }
             if let failure { Text(failure).foregroundStyle(.orange) }
-            if records.isEmpty { Text("Сохранённых рабочих пространств пока нет") }
+            if records.isEmpty { Text(L("No Saved Workspaces Yet")) }
             ForEach(records.filter { search.isEmpty || $0.title.localizedCaseInsensitiveContains(search) }) { record in
                 Section(record.title) {
                     Text("tmux · \(record.terminal)").font(.subheadline.monospaced())
-                    Button("Открыть терминал") {
+                    Button(L("Open Terminal")) {
                         if let tab = model.terminals.first(where: { $0.definition.name == record.terminal }) { model.selectTerminal(tab.id); onNavigate(.terminal) }
                         else if model.canAddTerminal {
                             model.addTerminal(name: record.terminal)
                             if model.selectedSession?.definition.name == record.terminal { onNavigate(.terminal) }
-                        } else { failure = "Нет свободной терминальной вкладки. Отсоедините ненужную вкладку; tmux-процессы сохранятся." }
+                        } else { failure = L("No free terminal tabs. Detach a tab to continue. Your tmux processes will keep running.") }
                     }.disabled(model.profile.tmux_session == nil)
                     if let port = record.port {
                         if model.profile.allowed_ports.contains(port), model.connected, model.tunnels[port] != nil {
-                            NavigationLink("Открыть localhost:\(String(port))") { ProjectScreen(model: model, remote: port) }
-                        } else { Text("localhost:\(String(port)) недоступен: проверьте разрешённые порты, подключение и сервер проекта.").font(.caption) }
+                            NavigationLink(L("Open localhost:%@", "\(String(port))")) { ProjectScreen(model: model, remote: port) }
+                        } else { Text(L("localhost:%@ unavailable. Check approved ports, the connection and the project server.", "\(String(port))")).font(.caption) }
                     }
                     if !record.note.isEmpty { Text(record.note).textSelection(.enabled) }
                     HStack {
-                        Button("Изменить") { draft = record }
+                        Button(L("Edit")) { draft = record }
                         Spacer()
-                        Button("Удалить", role: .destructive) { deleting = record.id }
+                        Button(L("Delete"), role: .destructive) { deleting = record.id }
                     }
                 }
             }
-        }.scrollContentBackground(.hidden).background(ZBackdrop()).navigationTitle("Рабочие пространства").navigationBarTitleDisplayMode(.inline).searchable(text: $search, prompt: "Название проекта")
+        }.scrollContentBackground(.hidden).background(ZBackdrop()).navigationTitle(L("Workspaces")).navigationBarTitleDisplayMode(.inline).searchable(text: $search, prompt: L("Project Name"))
             .onAppear { load() }
             .sheet(item: $draft) { item in WorkspaceEditor(record: item, ports: model.profile.allowed_ports) { edited in
                 var updated = records
@@ -47,9 +47,9 @@ struct WorkspacesView: View {
                 if save(updated) { draft = nil; return true }
                 return false
             } }
-            .confirmationDialog("Удалить сохранённый контекст?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
-                Button("Удалить", role: .destructive) { if let deleting { _ = save(records.filter { $0.id != deleting }) }; deleting = nil }
-            } message: { Text("Заметка будет удалена с iPhone. Процессы tmux и сервер проекта на компьютере продолжат работать.") }
+            .confirmationDialog(L("Delete Saved Context?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+                Button(L("Delete"), role: .destructive) { if let deleting { _ = save(records.filter { $0.id != deleting }) }; deleting = nil }
+            } message: { Text(L("The note will be deleted from your iPhone. The tmux processes and project server will keep running on the computer.")) }
     }
     private func load() {
         do {
@@ -58,7 +58,7 @@ struct WorkspacesView: View {
             let archive = try JSONDecoder().decode(WorkspaceArchive.self, from: data)
             guard archive.valid, archive.matches(model.profile) else { throw ArchiveError.invalid }
             records = archive.records
-        } catch { failure = "Не удалось прочитать рабочие пространства из Keychain. Сохранённые данные не изменены." }
+        } catch { failure = L("Couldn’t read workspaces from Keychain. Saved data is unchanged.") }
     }
     private func save(_ updated: [WorkspaceRecord]) -> Bool {
         do {
@@ -67,7 +67,7 @@ struct WorkspacesView: View {
             let data = try JSONEncoder().encode(archive)
             guard data.count <= 65536 else { throw ArchiveError.invalid }
             try KeychainStore.save(data, account: account); records = updated; failure = nil; return true
-        } catch { failure = "Не удалось сохранить: максимум 8 пространств, заметка до 4 КиБ, корректное имя tmux. Проверьте доступ к Keychain."; return false }
+        } catch { failure = L("Couldn’t save. Use up to 8 workspaces, notes up to 4 KiB and a valid tmux name. Check Keychain access."); return false }
     }
     private enum ArchiveError: Error { case invalid }
 }
@@ -80,16 +80,16 @@ private struct WorkspaceEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                if failure { Text("Сохранение не удалось. Проверьте лимиты и доступность Keychain.").foregroundStyle(.orange) }
-                TextField("Название проекта", text: $record.title)
-                TextField("Имя tmux", text: $record.terminal).textInputAutocapitalization(.never).autocorrectionDisabled()
-                Picker("Веб-порт", selection: $record.port) {
-                    Text("Без сайта").tag(Optional<UInt16>.none)
+                if failure { Text(L("Couldn’t save. Check limits and Keychain access.")).foregroundStyle(.orange) }
+                TextField(L("Project Name"), text: $record.title)
+                TextField(L("tmux name"), text: $record.terminal).textInputAutocapitalization(.never).autocorrectionDisabled()
+                Picker(L("Web port"), selection: $record.port) {
+                    Text(L("No Website")).tag(Optional<UInt16>.none)
                     ForEach(Array(Set(ports + (record.port.map { [$0] } ?? []))).sorted(), id: \.self) { Text(verbatim: String($0)).tag(Optional($0)) }
                 }
-                Section("Локальная заметка") { TextEditor(text: $record.note).frame(minHeight: 140); Text("\(record.note.utf8.count) / 4096 байт · Keychain этого iPhone").font(.caption) }
-            }.navigationTitle("Рабочее пространство").navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("Сохранить") { failure = !save(record) }.disabled(!record.valid) } }
+                Section(L("Local Note")) { TextEditor(text: $record.note).frame(minHeight: 140); Text(L("%@ / 4096 bytes · iPhone Keychain", "\(record.note.utf8.count)")).font(.caption) }
+            }.navigationTitle(L("Workspace (alternate)")).navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Cancel (alternate)")) { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button(L("Save")) { failure = !save(record) }.disabled(!record.valid) } }
         }
     }
 }

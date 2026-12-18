@@ -7,17 +7,17 @@ struct PocketDevTools: View {
             HStack {
                 Text("Pocket DevTools").font(.headline)
                 Spacer()
-                Button("Снимок") { page.inspect?() }.disabled(!page.diagnosticsEnabled || page.loading)
-                Button("Очистить") { page.clear?(); page.console = ""; page.summary = "" }
+                Button(L("Snapshot")) { page.inspect?() }.disabled(!page.diagnosticsEnabled || page.loading)
+                Button(L("Clear")) { page.clear?(); page.console = ""; page.summary = "" }
             }
-            Toggle("Собирать консоль этой страницы", isOn: $page.diagnosticsEnabled)
-            Text("Страница перезагрузится. Консоль может содержать личные данные.").font(.caption).foregroundStyle(.secondary)
+            Toggle(L("Capture Console Output for This Page"), isOn: $page.diagnosticsEnabled)
+            Text(L("The page will reload. Console output may contain personal data.")).font(.caption).foregroundStyle(.secondary)
             HStack {
-                Text(page.httpStatus.map { "HTTP \(String($0))" } ?? "HTTP: нет ответа")
-                if let elapsed = page.loadMilliseconds { Text("Загрузка: \(String(elapsed)) мс") }
+                Text(page.httpStatus.map { "HTTP \(String($0))" } ?? L("HTTP: no response"))
+                if let elapsed = page.loadMilliseconds { Text(L("Load time: %@ ms", "\(String(elapsed))")) }
             }.font(.caption.monospaced())
             if !page.summary.isEmpty { Text(page.summary).font(.caption.monospaced()) }
-            ScrollView { Text(page.console.isEmpty ? "Нет собранных сообщений. Включите сбор, затем нажмите «Снимок»." : page.console).font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 160)
+            ScrollView { Text(page.console.isEmpty ? L("No messages captured. Enable capture, then tap Snapshot.") : page.console).font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 160)
         }.padding(14).background(ZColor.surface)
     }
 }

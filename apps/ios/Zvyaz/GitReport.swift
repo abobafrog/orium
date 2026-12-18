@@ -14,7 +14,7 @@ struct GitReport:Decodable {
     let file:String?
     var received=Date()
     enum CodingKeys:String,CodingKey{case version,kind,blocked_reason,error_code,branch,files,total_files,truncated,commits,diff,file}
-    struct File:Decodable,Identifiable {var id:String{path};let index:String;let working:String;let path:String;let previous_path:String?;var title:String {if index=="U" || working=="U" {return "Конфликт"};if index=="R" || working=="R" {return "Переименован"};if index=="A" {return "Добавлен"};if index=="D" || working=="D" {return "Удалён"};return "Изменён"}}
+    struct File:Decodable,Identifiable {var id:String{path};let index:String;let working:String;let path:String;let previous_path:String?;var title:String {if index=="U" || working=="U" {return L("Conflict")};if index=="R" || working=="R" {return L("Renamed")};if index=="A" {return L("Added")};if index=="D" || working=="D" {return L("Deleted")};return L("Modified")}}
     struct Commit:Decodable,Identifiable {var id:String{hash};let hash:String;let timestamp:UInt64;let subject:String}
     static func parse(_ text:String)->Self? {
         guard text.utf8.count<=60000,let data=text.data(using:.utf8),let report=try? JSONDecoder().decode(Self.self,from:data),report.version==1,["status","history","diff","staged_diff"].contains(report.kind) else{return nil}

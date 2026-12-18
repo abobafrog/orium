@@ -7,17 +7,17 @@ import Foundation
         let formatter=DateFormatter();formatter.locale=Locale(identifier:"en_US_POSIX");formatter.timeZone=TimeZone(secondsFromGMT:0);formatter.dateFormat="yyyyMMddHHmmss'Z'"
         let authorized="expiry-time=\"\(formatter.string(from:expiry))\" ssh-ed25519 FIXTURE zvyaz-device:fixture-approval"
         let now=expiry.addingTimeInterval(-3600)
-        precondition(record.status(now:now,authorized:nil)=="Файл SSH-ключей не проверен")
-        precondition(record.status(now:now,authorized:"")=="Совпадающая запись SSH-ключа не найдена")
-        precondition(record.status(now:now,authorized:authorized)=="Запись SSH-ключа и срок совпадают")
-        precondition(record.status(now:expiry,authorized:authorized).contains("истёк"))
-        precondition(record.displayName=="Устройство")
+        precondition(record.status(now:now,authorized:nil)=="SSH key file not verified")
+        precondition(record.status(now:now,authorized:"")=="No matching SSH key entry")
+        precondition(record.status(now:now,authorized:authorized)=="SSH key and expiration match")
+        precondition(record.status(now:expiry,authorized:authorized).contains("expired"))
+        precondition(record.displayName=="Device")
         precondition(record.kind == .unknown)
         record.deviceKind="iphone"
         precondition(record.displayName=="iPhone" && record.kind == .iphone)
         precondition(!record.matchesStoredGrant("# "+authorized))
-        precondition(!record.status(now:expiry,authorized:authorized).contains("маршрут остановлен"))
-        precondition(!record.status(now:now,authorized:authorized).contains("разрешён"))
+        precondition(!record.status(now:expiry,authorized:authorized).contains("route stopped"))
+        precondition(!record.status(now:now,authorized:authorized).contains("authorized"))
         precondition(record.canRestore(now: now, authorized: authorized))
         precondition(!record.canRestore(now: now, authorized: ""))
         let reissued = RegisteredDevice(id:"new", fingerprint:record.fingerprint, expires:expiry,
@@ -51,7 +51,7 @@ import Foundation
         record.name="Мой iPhone"
         let restored=try JSONDecoder().decode(RegisteredDevice.self,from:JSONEncoder().encode(record))
         precondition(restored.name==record.name && restored.state=="revoking" && restored.kind == .iphone)
-        precondition(restored.status(now:now,authorized:authorized).contains("Отзыв"))
+        precondition(restored.status(now:now,authorized:authorized).contains("Revocation"))
         record.name=nil
         let oldData=try JSONEncoder().encode(record)
         let legacy=try JSONDecoder().decode(RegisteredDevice.self,from:oldData)
@@ -59,7 +59,7 @@ import Foundation
         var object=try JSONSerialization.jsonObject(with:oldData) as! [String:Any]
         object.removeValue(forKey:"deviceKind")
         let withoutKind=try JSONDecoder().decode(RegisteredDevice.self,from:JSONSerialization.data(withJSONObject:object))
-        precondition(withoutKind.kind == .unknown && withoutKind.displayName == "Устройство")
+        precondition(withoutKind.kind == .unknown && withoutKind.displayName == "Device")
         precondition(RegisteredDevice.checkedName("  Рабочий телефон  ")=="Рабочий телефон")
         precondition(RegisteredDevice.checkedName("\n ")==nil)
         precondition(RegisteredDevice.checkedName("a\nb")==nil)

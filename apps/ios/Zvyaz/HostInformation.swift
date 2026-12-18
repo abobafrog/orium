@@ -19,7 +19,7 @@ struct HostInformation: Decodable, Equatable {
     private func identifier(_ value:String,_ limit:Int)->Bool {
         !value.isEmpty && value.utf8.count<=limit && value.utf8.allSatisfy{(48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || [45,46,95].contains($0)}
     }
-    var osName:String {switch operating_system {case "macos":"macOS";case "linux":"Linux";case "windows":"Windows";default:"Неизвестно"}}
+    var osName:String {switch operating_system {case "macos":"macOS";case "linux":"Linux";case "windows":"Windows";default:L("Unknown")}}
     func supports(_ name:String)->Bool {valid && capabilities.contains(name)}
     static func parse(_ text:String)->HostInformation? {
         guard text.utf8.count<=8192,let data=text.data(using:.utf8),let value=try? JSONDecoder().decode(Self.self,from:data),value.valid else {return nil}
@@ -30,20 +30,20 @@ struct HostInformationSection:View {
     @ObservedObject var model:ConnectionModel
     var body:some View {
         Section("ORIUM Host") {
-            LabeledContent("Система компьютера",value:model.hostSystemName)
-            if !model.hasNativeMacTools {Text("Подробные сведения компонента пока доступны только на macOS.").font(.caption).foregroundStyle(.secondary)}
-            Button(model.hostInformationBusy ? "Получение…":"Запросить сведения о компьютере") {model.inspectHostInformation()}
+            LabeledContent(L("Computer System"),value:model.hostSystemName)
+            if !model.hasNativeMacTools {Text(L("Detailed component information is currently available only on macOS.")).font(.caption).foregroundStyle(.secondary)}
+            Button(model.hostInformationBusy ? L("Receiving…"):L("Get Computer Info")) {model.inspectHostInformation()}
                 .disabled(!model.connected || model.hostInformationBusy || !model.hasNativeMacTools).accessibilityIdentifier("host.information.refresh")
             if let error=model.hostInformationError {Text(error).font(.caption).foregroundStyle(.secondary)}
             if let info=model.hostInformation,info.operating_system==model.hostPlatform.rawValue {
-                LabeledContent("Система",value:info.osName)
-                LabeledContent("Архитектура компонента",value:info.binary_architecture)
-                LabeledContent("Версия Host",value:info.host_version)
-                LabeledContent("Протокол",value:"1")
-                if let date=model.hostInformationDate {Text("Получено: \(date.formatted(date:.abbreviated,time:.standard))\(model.connected ? "":" · сохранённый ответ")").font(.caption).foregroundStyle(.secondary)}
-                DisclosureGroup("Возможности компонента") {
+                LabeledContent(L("System (alternate)"),value:info.osName)
+                LabeledContent(L("Component Architecture"),value:info.binary_architecture)
+                LabeledContent(L("Host Version"),value:info.host_version)
+                LabeledContent(L("Protocol"),value:"1")
+                if let date=model.hostInformationDate {Text(L("Received: %@%@", "\(date.formatted(date:.abbreviated,time:.standard))", "\(model.connected ? "":L(" · saved response"))")).font(.caption).foregroundStyle(.secondary)}
+                DisclosureGroup(L("Component Capabilities")) {
                     ForEach(info.capabilities,id:\.self){Text($0).font(.caption.monospaced()).textSelection(.enabled)}
-                    if info.capabilities.isEmpty {Text("Компонент не объявил возможности")}
+                    if info.capabilities.isEmpty {Text(L("No capabilities reported"))}
                 }
             }
         }

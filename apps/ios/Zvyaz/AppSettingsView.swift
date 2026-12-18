@@ -8,19 +8,20 @@ struct AppSettingsView:View {
     @AppStorage("terminal.fontSize") private var terminalFont=14.0
     var body:some View {
         Form {
-            Section("Внешний вид") {
-                Picker("Тема приложения",selection:$appearance){ForEach(ZTheme.allCases){Text($0.title).tag($0.rawValue)}}.accessibilityIdentifier("appearance.picker")
+            Section { LanguagePicker() }
+            Section(L("Appearance")) {
+                Picker(L("App Theme"),selection:$appearance){ForEach(ZTheme.allCases){Text($0.title).tag($0.rawValue)}}.accessibilityIdentifier("appearance.picker")
             }
-            Section("Терминал") {
-                Picker("Цветовая схема",selection:$palette){ForEach(TerminalPalette.allCases){Text($0.title).tag($0.rawValue)}}
-                Stepper("Размер шрифта \(Int(terminalFont))",value:$terminalFont,in:10...28,step:1)
+            Section(L("Terminal")) {
+                Picker(L("Color Scheme"),selection:$palette){ForEach(TerminalPalette.allCases){Text($0.title).tag($0.rawValue)}}
+                Stepper(L("Font Size %@", "\(Int(terminalFont))"),value:$terminalFont,in:10...28,step:1)
             }
             Section {
                 PushSettingsPanel()
                 ConnectionWidgetSettings()
             }
             Section {
-                Button("Мои компьютеры", systemImage: "desktopcomputer", action: openDevices)
+                Button(L("My Computers"), systemImage: "desktopcomputer", action: openDevices)
             }
             Section {
                 let info = Bundle.main.infoDictionary
@@ -29,6 +30,6 @@ struct AppSettingsView:View {
                 LabeledContent("ORIUM", value: "\(version) (\(build))")
             }
         }.listSectionSpacing(20).scrollContentBackground(.hidden).background(ZBackdrop())
-            .navigationTitle("Настройки").tint(ZColor.accent)
+            .navigationTitle(L("Settings")).tint(ZColor.accent)
     }
 }

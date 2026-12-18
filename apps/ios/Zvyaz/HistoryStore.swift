@@ -9,7 +9,7 @@ import Combine
         key=scope.map{"device.\($0.uuidString.lowercased()).connection.history.v1"} ?? "connection.history.v1"
         if let data = UserDefaults.standard.data(forKey: key) {
             if data.count <= 65536, let value = try? JSONDecoder().decode(ConnectionHistory.self, from: data) { history = value }
-            else { storageError = "Сохранённая история повреждена или превышает лимит." }
+            else { storageError = L("Saved history is damaged or exceeds the size limit.") }
         }
         history.prune()
     }
@@ -18,7 +18,7 @@ import Combine
     func prune() { history.prune(); save() }
     func clear() { history.records = []; UserDefaults.standard.removeObject(forKey: key); storageError = nil }
     private func save() {
-        guard let data = try? JSONEncoder().encode(history), data.count <= 65536 else { storageError = "Не удалось сохранить ограниченную историю."; return }
+        guard let data = try? JSONEncoder().encode(history), data.count <= 65536 else { storageError = L("Couldn’t save recent history."); return }
         UserDefaults.standard.set(data, forKey: key)
     }
 }

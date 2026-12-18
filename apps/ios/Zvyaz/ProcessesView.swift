@@ -16,28 +16,28 @@ struct ProcessesView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if model.hasNativeMacTools {
-                Button(model.nativeProcessBusy ? "Получение…" : "Нативный список процессов") {model.inspectNativeProcesses()}.buttonStyle(.borderedProminent) .accessibilityIdentifier("processes.native.refresh").disabled(!model.connected || model.nativeProcessBusy)
+                Button(model.nativeProcessBusy ? L("Receiving…") : L("Native Process List")) {model.inspectNativeProcesses()}.buttonStyle(.borderedProminent) .accessibilityIdentifier("processes.native.refresh").disabled(!model.connected || model.nativeProcessBusy)
                 if let error = model.nativeProcessError {Text(error).foregroundStyle(.orange)}
                 NativeProcessesPanel(inventory:model.nativeProcesses,connected:model.connected,onTerminate:{process in selectedProcess=process;consent=model.processConsentEpoch;confirmTermination=true},onPage:{after in model.inspectNativeProcesses(after:after)})
                 if let message=model.processControlMessage {Text(message).font(.caption).foregroundStyle(.secondary)}
                 Divider()
-                }else{Text("Только просмотр").font(.caption).foregroundStyle(ZColor.muted)}
-                Text("Диагностический ps").font(.headline)
-                Button(model.monitorBusy ? "Получение…" : "Обновить процессы") { model.inspectProcesses() }.buttonStyle(.borderedProminent)
+                }else{Text(L("Read Only")).font(.caption).foregroundStyle(ZColor.muted)}
+                Text(L("ps Diagnostics")).font(.headline)
+                Button(model.monitorBusy ? L("Receiving…") : L("Refresh Processes")) { model.inspectProcesses() }.buttonStyle(.borderedProminent)
                     .disabled(!model.connected || model.monitorBusy || model.profile.tmux_session == nil).accessibilityIdentifier("processes.refresh")
-                if let date = model.processDate { Text("Последний ответ: \(date.formatted(date: .omitted, time: .standard))").font(.caption) }
-                if !model.connected { Text("Нет подключения") }
-                TextField("PID или имя процесса", text: $query).textFieldStyle(.roundedBorder).autocorrectionDisabled().textInputAutocapitalization(.never)
-                Picker("Сортировка снимка",selection:$sort){Text("CPU").tag("cpu");Text("Память").tag("memory");Text("PID").tag("pid")}.pickerStyle(.segmented)
+                if let date = model.processDate { Text(L("Last response: %@", "\(date.formatted(date: .omitted, time: .standard))")).font(.caption) }
+                if !model.connected { Text(L("Not connected")) }
+                TextField(L("PID or process name"), text: $query).textFieldStyle(.roundedBorder).autocorrectionDisabled().textInputAutocapitalization(.never)
+                Picker(L("Sort Snapshot"),selection:$sort){Text("CPU").tag("cpu");Text(L("Memory")).tag("memory");Text("PID").tag("pid")}.pickerStyle(.segmented)
                 if !rows.isEmpty {
                     LazyVStack(spacing:10){ForEach(rows){row in
                         HStack(spacing:13){Image(systemName:"app.dashed").foregroundStyle(ZColor.accent).frame(width:38,height:38).background(ZColor.accent.opacity(0.08),in:RoundedRectangle(cornerRadius:12));VStack(alignment:.leading,spacing:4){Text(row.name).font(.subheadline.weight(.semibold)).lineLimit(2);Text("PID \(row.pid)").font(.caption.monospaced()).foregroundStyle(ZColor.muted)};Spacer(minLength:4);VStack(alignment:.trailing,spacing:4){Text(row.cpu+"% CPU").font(.subheadline.monospacedDigit()).foregroundStyle(ZColor.accent);Text(row.memory).font(.caption).foregroundStyle(ZColor.muted)}}.modifier(ZPanel())
                     }}
-                }else if !model.processText.isEmpty {Text("Нет совпадений среди полученных процессов").foregroundStyle(ZColor.muted)}
-                if !model.processText.isEmpty {DisclosureGroup("Диагностический текст"){ScrollView(.horizontal){Text(model.processText).font(.system(.caption,design:.monospaced)).textSelection(.enabled)}}}
+                }else if !model.processText.isEmpty {Text(L("No matching processes in this snapshot")).foregroundStyle(ZColor.muted)}
+                if !model.processText.isEmpty {DisclosureGroup(L("Diagnostic Text")){ScrollView(.horizontal){Text(model.processText).font(.system(.caption,design:.monospaced)).textSelection(.enabled)}}}
             }.padding(20)
-        }.navigationTitle("Процессы").navigationBarTitleDisplayMode(.inline).background(ZColor.canvas)
-        .confirmationDialog("Отправить SIGTERM \(selectedProcess?.name ?? "") (PID \(selectedProcess?.pid ?? 0))? Несохранённые данные процесса могут быть потеряны.",isPresented:$confirmTermination,titleVisibility:.visible){Button("Завершить процесс",role:.destructive){if let process=selectedProcess {model.terminateProcess(process,consent:consent)}}}
+        }.navigationTitle(L("Processes")).navigationBarTitleDisplayMode(.inline).background(ZColor.canvas)
+        .confirmationDialog(L("Send SIGTERM to %@ (PID %@)? You may lose unsaved changes.", "\(selectedProcess?.name ?? "")", "\(selectedProcess?.pid ?? 0)"),isPresented:$confirmTermination,titleVisibility:.visible){Button(L("End Process"),role:.destructive){if let process=selectedProcess {model.terminateProcess(process,consent:consent)}}}
     }
 }
 

@@ -1,6 +1,49 @@
 import XCTest
 
 final class ZvyazUITests: XCTestCase {
+    @MainActor
+    private func launchRussian(_ app: XCUIApplication) {
+        app.launchArguments += ["-AppleLanguages", "(ru)", "-orium.language", "ru"]
+        app.launch()
+    }
+
+    #if targetEnvironment(simulator)
+    @MainActor
+    func testEnglishNavigationAndLanguagePersistence() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-appearance", "dark"]
+        app.launch()
+        XCTAssertTrue(app.buttons["connection.toggle"].waitForExistence(timeout: 10))
+        snapshot(app, "en-home")
+        navigate(app, "Terminal")
+        app.buttons["Terminal Settings"].tap()
+        snapshot(app, "en-terminal")
+        app.buttons["Done"].tap()
+        navigate(app, "Projects")
+        snapshot(app, "en-projects")
+        navigate(app, "Tools")
+        snapshot(app, "en-tools")
+        navigate(app, "Settings")
+        snapshot(app, "en-settings")
+        app.buttons["language.picker"].tap()
+        app.buttons["Русский"].tap()
+        XCTAssertTrue(app.staticTexts["Внешний вид"].waitForExistence(timeout: 5))
+        app.terminate()
+        app.launch()
+        navigate(app, "Настройки")
+        XCTAssertTrue(app.staticTexts["Внешний вид"].waitForExistence(timeout: 5))
+        app.buttons["language.picker"].tap()
+        app.buttons["Системный"].tap()
+        XCTAssertTrue(app.staticTexts["Appearance"].waitForExistence(timeout: 5))
+        navigate(app, "Tools")
+        tapVisible(app, app.buttons["Files"])
+        XCTAssertTrue(app.buttons["files.openPath"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["files.upload"].isEnabled)
+        XCTAssertTrue(app.staticTexts["My Mac"].exists)
+        snapshot(app, "en-files")
+    }
+    #endif
+
     override func setUpWithError() throws {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
@@ -11,7 +54,7 @@ final class ZvyazUITests: XCTestCase {
         #if !targetEnvironment(simulator)
         throw XCTSkip("Settings UI smoke uses Simulator; physical acceptance remains manual.")
         #else
-        let app=XCUIApplication();app.launchArguments=["-appearance","dark"];app.launch()
+        let app=XCUIApplication();app.launchArguments=["-appearance","dark"];launchRussian(app)
         XCTAssertTrue(app.buttons["connection.toggle"].waitForExistence(timeout:10))
         navigate(app,"Настройки")
         let widget = app.descendants(matching: .any)["widget.launchOnly"]
@@ -30,7 +73,7 @@ final class ZvyazUITests: XCTestCase {
         #else
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launch()
+        launchRussian(app)
         XCTAssertTrue(app.buttons["connection.toggle"].waitForExistence(timeout: 10))
         navigate(app, "Терминал")
         XCTAssertTrue(app.otherElements["terminal.empty"].waitForExistence(timeout: 5) || app.staticTexts["Терминал"].exists)
@@ -55,7 +98,7 @@ final class ZvyazUITests: XCTestCase {
         XCTAssertTrue(publicKey.hasPrefix("ssh-ed25519 "))
 
         app.terminate()
-        app.launch()
+        launchRussian(app)
         openDeviceSettings(app)
         let restored = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "ssh-ed25519 ")).firstMatch
         tapVisible(app, app.buttons["identity.details"])
@@ -67,7 +110,7 @@ final class ZvyazUITests: XCTestCase {
     func testToolFavoriteSwipeRoundTrip() throws {
         #if targetEnvironment(simulator)
         let app = XCUIApplication()
-        app.launch()
+        launchRussian(app)
         navigate(app, "Инструменты")
         let files = app.buttons["Файлы"].firstMatch
         XCTAssertTrue(files.waitForExistence(timeout: 5))
@@ -91,7 +134,7 @@ final class ZvyazUITests: XCTestCase {
         #else
         let app = XCUIApplication()
         app.launchArguments = ["-appearance", "dark"]
-        app.launch()
+        launchRussian(app)
         XCTAssertTrue(app.buttons["connection.toggle"].waitForExistence(timeout: 10))
         snapshot(app, "01-home-dark")
         navigate(app, "Терминал")
@@ -115,12 +158,12 @@ final class ZvyazUITests: XCTestCase {
         snapshot(app, "05-settings")
         app.terminate()
         app.launchArguments = ["-appearance", "light"]
-        app.launch()
+        launchRussian(app)
         XCTAssertTrue(app.buttons["connection.toggle"].waitForExistence(timeout: 10))
         snapshot(app, "06-home-light")
         app.terminate()
         app.launchArguments = ["-appearance", "dark", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        app.launch()
+        launchRussian(app)
         XCTAssertTrue(app.buttons["connection.toggle"].waitForExistence(timeout: 10))
         snapshot(app, "07-home-dynamic-type")
         for _ in 0..<8 where !app.buttons["connection.toggle"].isHittable {app.swipeUp()}
@@ -134,7 +177,7 @@ final class ZvyazUITests: XCTestCase {
         XCTAssertTrue(app.buttons["device.connection.toggle"].waitForExistence(timeout: 8))
         app.terminate()
         app.launchArguments = ["-appearance", "dark"]
-        app.launch()
+        launchRussian(app)
         #endif
     }
 
@@ -143,7 +186,7 @@ final class ZvyazUITests: XCTestCase {
     func testLandscapeTerminalAccessibility() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        app.launch()
+        launchRussian(app)
         XCTAssertTrue(app.buttons["connection.toggle"].waitForExistence(timeout: 10))
         navigate(app, "Терминал")
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -167,7 +210,7 @@ final class ZvyazUITests: XCTestCase {
         #else
         let app = XCUIApplication()
         app.launchArguments = ["-appearance", "dark"]
-        app.launch()
+        launchRussian(app)
         XCTAssertTrue(app.buttons["connection.toggle"].waitForExistence(timeout: 10))
         XCUIDevice.shared.orientation = .landscapeLeft
         let rotated = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -191,7 +234,7 @@ final class ZvyazUITests: XCTestCase {
         #if !targetEnvironment(simulator)
         throw XCTSkip("Offline UI intent test is Simulator-only; physical SSH acceptance is manual.")
         #else
-        let app = XCUIApplication(); app.launch()
+        let app = XCUIApplication(); launchRussian(app)
         XCTAssertTrue(app.buttons["connection.toggle"].waitForExistence(timeout: 10))
         navigate(app, "Терминал")
         XCTAssertTrue(app.buttons["terminal.tab.0"].exists)
@@ -216,7 +259,7 @@ final class ZvyazUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Командная палитра"].isHittable)
         snapshot(app, "11-terminal-fullscreen")
         app.buttons["Выйти из полного экрана"].tap()
-        app.terminate(); app.launch(); navigate(app, "Терминал")
+        app.terminate(); launchRussian(app); navigate(app, "Терминал")
         let restored = app.buttons.matching(NSPredicate(format: "label == %@", name)).firstMatch
         XCTAssertTrue(restored.waitForExistence(timeout: 5))
         restored.tap(); app.buttons["Закрыть вкладку терминала"].tap()
@@ -224,7 +267,7 @@ final class ZvyazUITests: XCTestCase {
         app.alerts.buttons["Отсоединить"].tap()
         XCTAssertFalse(restored.exists)
         XCTAssertTrue(app.buttons["terminal.tab.0"].exists)
-        app.terminate(); app.launch(); navigate(app, "Терминал")
+        app.terminate(); launchRussian(app); navigate(app, "Терминал")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == %@", name)).firstMatch.exists)
         #endif
     }
@@ -234,7 +277,7 @@ final class ZvyazUITests: XCTestCase {
         #if !targetEnvironment(simulator)
         throw XCTSkip("Monitor UI smoke runs on Simulator; physical snapshot is manual.")
         #else
-        let app = XCUIApplication(); app.launch()
+        let app = XCUIApplication(); launchRussian(app)
         XCTAssertTrue(app.buttons["connection.toggle"].waitForExistence(timeout: 10))
         navigate(app, "Инструменты")
         tapVisible(app, app.buttons["Состояние компьютера"])
@@ -252,7 +295,7 @@ final class ZvyazUITests: XCTestCase {
         #if !targetEnvironment(simulator)
         throw XCTSkip("Port UI smoke is Simulator-only; real device acceptance is manual.")
         #else
-        let app = XCUIApplication(); app.launch()
+        let app = XCUIApplication(); launchRussian(app)
         XCTAssertTrue(app.buttons["connection.toggle"].waitForExistence(timeout: 10))
         navigate(app,"Инструменты")
         let ports=app.buttons["Порты компьютера"]
@@ -269,7 +312,7 @@ final class ZvyazUITests: XCTestCase {
         #if !targetEnvironment(simulator)
         throw XCTSkip("Disconnected permission UI fixture is Simulator-only")
         #else
-        let app=XCUIApplication();app.launch();navigate(app,"Инструменты");app.buttons["Снимок экрана"].tap()
+        let app=XCUIApplication();launchRussian(app);navigate(app,"Инструменты");app.buttons["Снимок экрана"].tap()
         let refresh=app.buttons["screen.preview.refresh"]
         XCTAssertTrue(refresh.waitForExistence(timeout:5));XCTAssertFalse(refresh.isEnabled)
         XCTAssertTrue(app.staticTexts["Экран ещё не получен"].exists)
@@ -283,7 +326,7 @@ final class ZvyazUITests: XCTestCase {
         #else
         let app = XCUIApplication()
         app.launchArguments = ["-appearance", "light"]
-        app.launch()
+        launchRussian(app)
         let menu = app.buttons["Управление компьютерами"]
         XCTAssertTrue(menu.waitForExistence(timeout: 10))
         for (index, label) in ["Добавить компьютер", "Переименовать"].enumerated() {
@@ -307,7 +350,7 @@ final class ZvyazUITests: XCTestCase {
         throw XCTSkip("Isolated empty Fleet navigation is Simulator-only")
         #else
         let app = XCUIApplication()
-        app.launch()
+        launchRussian(app)
         app.buttons["Управление компьютерами"].tap()
         let fleet = app.buttons["Все компьютеры"]
         XCTAssertTrue(fleet.waitForExistence(timeout:5));fleet.tap()
@@ -321,7 +364,7 @@ final class ZvyazUITests: XCTestCase {
         #if !targetEnvironment(simulator)
         throw XCTSkip("Unconfigured Git UI is Simulator-only")
         #else
-        let app=XCUIApplication();app.launch();navigate(app,"Инструменты");let git=app.buttons["Git Center"]
+        let app=XCUIApplication();launchRussian(app);navigate(app,"Инструменты");let git=app.buttons["Git Center"]
         for _ in 0..<4 where !git.isHittable {app.swipeUp()};git.tap()
         XCTAssertTrue(app.textFields["git.path"].waitForExistence(timeout:5));XCTAssertFalse(app.buttons["git.refresh"].isEnabled)
         XCTAssertTrue(app.staticTexts["Откройте репозиторий"].exists);snapshot(app,"30-git-unconfigured")
@@ -332,7 +375,7 @@ final class ZvyazUITests: XCTestCase {
         #if !targetEnvironment(simulator)
         throw XCTSkip("Navigation fixture uses Simulator only")
         #else
-        let app=XCUIApplication();app.launch()
+        let app=XCUIApplication();launchRussian(app)
         navigate(app,"Настройки")
         XCTAssertTrue(app.buttons["appearance.picker"].exists || app.otherElements["appearance.picker"].exists)
         XCTAssertFalse(app.switches["connection.automatic"].exists)
@@ -355,7 +398,7 @@ final class ZvyazUITests: XCTestCase {
         #if !targetEnvironment(simulator)
         throw XCTSkip("Never change physical-device authentication preferences from a UI test.")
         #else
-        let app = XCUIApplication(); app.launch()
+        let app = XCUIApplication(); launchRussian(app)
         XCTAssertTrue(app.buttons["connection.toggle"].waitForExistence(timeout: 10))
         openDeviceSettings(app)
         // A swipe during sheet presentation can leave the switch under the
@@ -380,7 +423,7 @@ final class ZvyazUITests: XCTestCase {
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in (toggle.value as? String) != initial }, object: toggle)
         XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
-        app.terminate(); app.launch(); openDeviceSettings(app)
+        app.terminate(); launchRussian(app); openDeviceSettings(app)
         let restored = authorizationSwitch()
         XCTAssertNotEqual(restored.value as? String, initial)
         restored.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
@@ -395,7 +438,7 @@ final class ZvyazUITests: XCTestCase {
         #if !targetEnvironment(simulator)
         throw XCTSkip("Opt-in test must never change physical device preferences.")
         #else
-        let app=XCUIApplication(); app.launch()
+        let app=XCUIApplication(); launchRussian(app)
         XCTAssertTrue(app.buttons["connection.toggle"].waitForExistence(timeout:10))
         openDeviceSettings(app)
         let toggle=app.switches["connection.automatic"]
@@ -406,7 +449,7 @@ final class ZvyazUITests: XCTestCase {
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in (toggle.value as? String) != initial }, object: toggle)
         XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
         snapshot(app,"14-auto-connect-enabled")
-        app.terminate(); app.launch(); openDeviceSettings(app)
+        app.terminate(); launchRussian(app); openDeviceSettings(app)
         let restored=app.switches["connection.automatic"]
         for _ in 0..<4 where !restored.isHittable { app.swipeUp() }
         XCTAssertNotEqual(restored.value as? String,initial)
@@ -420,7 +463,7 @@ final class ZvyazUITests: XCTestCase {
         #if !targetEnvironment(simulator)
         throw XCTSkip("Doctor UI test is Simulator-only.")
         #else
-        let app=XCUIApplication(); app.launch()
+        let app=XCUIApplication(); launchRussian(app)
         XCTAssertTrue(app.buttons["connection.toggle"].waitForExistence(timeout:10))
         navigate(app,"Инструменты")
         let doctor=app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@","Server Doctor")).firstMatch
@@ -438,7 +481,7 @@ final class ZvyazUITests: XCTestCase {
         #if !targetEnvironment(simulator)
         throw XCTSkip("Tools UI test runs on Simulator without real credentials.")
         #else
-        let app=XCUIApplication(); app.launch()
+        let app=XCUIApplication(); launchRussian(app)
         XCTAssertTrue(app.buttons["connection.toggle"].waitForExistence(timeout:10))
         navigate(app,"Инструменты")
         tapVisible(app, app.buttons["История подключений"])
@@ -463,7 +506,7 @@ final class ZvyazUITests: XCTestCase {
         #if !targetEnvironment(simulator)
         throw XCTSkip("Docker UI fixture is Simulator-only.")
         #else
-        let app=XCUIApplication();app.launch()
+        let app=XCUIApplication();launchRussian(app)
         XCTAssertTrue(app.buttons["connection.toggle"].waitForExistence(timeout:10))
         navigate(app,"Инструменты")
         let docker = app.buttons["Remote Docker"]
@@ -486,7 +529,7 @@ final class ZvyazUITests: XCTestCase {
         #if !targetEnvironment(simulator)
         throw XCTSkip("Process UI fixture runs only on Simulator.")
         #else
-        let app=XCUIApplication();app.launch()
+        let app=XCUIApplication();launchRussian(app)
         XCTAssertTrue(app.buttons["connection.toggle"].waitForExistence(timeout:10))
         navigate(app,"Инструменты");app.buttons["Процессы"].tap()
         XCTAssertTrue(app.buttons["processes.refresh"].waitForExistence(timeout:5))
@@ -501,7 +544,7 @@ final class ZvyazUITests: XCTestCase {
         #if !targetEnvironment(simulator)
         throw XCTSkip("Workspace UI smoke is Simulator-only.")
         #else
-        let app=XCUIApplication();app.launch()
+        let app=XCUIApplication();launchRussian(app)
         XCTAssertTrue(app.buttons["connection.toggle"].waitForExistence(timeout:10))
         navigate(app,"Инструменты");tapVisible(app, app.buttons["Рабочие пространства"])
         XCTAssertTrue(app.buttons["Создать пространство"].waitForExistence(timeout:5))
@@ -515,7 +558,7 @@ final class ZvyazUITests: XCTestCase {
         #if !targetEnvironment(simulator)
         throw XCTSkip("Quick command UI test must not execute on physical device.")
         #else
-        let app=XCUIApplication();app.launch()
+        let app=XCUIApplication();launchRussian(app)
         XCTAssertTrue(app.buttons["connection.toggle"].waitForExistence(timeout:10))
         navigate(app,"Инструменты");tapVisible(app, app.buttons["Быстрые команды"])
         XCTAssertTrue(app.buttons["Добавить команду"].waitForExistence(timeout:5))
@@ -568,7 +611,7 @@ extension ZvyazUITests {
         #else
         let app = XCUIApplication()
         app.launchArguments = ["-appearance", "dark"]
-        app.launch()
+        launchRussian(app)
         let action = app.buttons["connection.toggle"]
         XCTAssertTrue(action.waitForExistence(timeout: 10))
         XCTAssertEqual(action.label, "По QR-коду")
@@ -599,7 +642,7 @@ extension ZvyazUITests {
         #if !targetEnvironment(simulator)
         throw XCTSkip("Files empty UI runs on Simulator without real credentials.")
         #else
-        let app = XCUIApplication(); app.launch()
+        let app = XCUIApplication(); launchRussian(app)
         XCTAssertTrue(app.buttons["connection.toggle"].waitForExistence(timeout: 10))
         navigate(app, "Инструменты")
         tapVisible(app, app.buttons["Файлы"])

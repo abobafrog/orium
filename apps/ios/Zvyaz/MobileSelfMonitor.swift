@@ -16,11 +16,11 @@ struct MobileSelfMonitorPanel:View {
     @State private var resources:MobileSelfResources?
     @Environment(\.scenePhase) private var phase
     var body: some View {
-        DisclosureGroup("Память ORIUM",isExpanded:$expanded) {
+        DisclosureGroup(L("ORIUM Memory"),isExpanded:$expanded) {
             if let value=resources {
-                Text("В памяти iPhone (RSS) · \(ByteCountFormatter.string(fromByteCount:Int64(clamping:value.rss),countStyle:.binary))")
-                Text("Занято приложением · \(ByteCountFormatter.string(fromByteCount:Int64(clamping:value.footprint),countStyle:.binary))")
-            }else{Text("Показатели пока недоступны")}
+                Text(L("Resident memory on iPhone (RSS) · %@", "\(ByteCountFormatter.string(fromByteCount:Int64(clamping:value.rss),countStyle:.binary))"))
+                Text(L("App footprint · %@", "\(ByteCountFormatter.string(fromByteCount:Int64(clamping:value.footprint),countStyle:.binary))"))
+            }else{Text(L("Metrics aren’t available yet"))}
         }.font(.body).monospacedDigit()
         .task(id:"\(phase)-\(expanded)"){guard phase == .active,expanded else{return};while !Task.isCancelled {resources=MobileSelfResources.sample();try? await Task.sleep(for:.seconds(5))}}
     }

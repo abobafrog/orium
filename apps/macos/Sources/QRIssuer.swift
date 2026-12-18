@@ -63,7 +63,7 @@ private struct IssuerProfile:Codable {
     @Published private(set) var publicKey=""
     @Published private(set) var publicRequestPath:String?
     @Published private(set) var busy=false
-    @Published var message="Однократная настройка выдачи приглашений: отдельный SSH-ключ без shell, PTY и перенаправления портов."
+    @Published var message=L("One-time invitation setup uses a separate SSH key without shell access, PTY or port forwarding.")
     private var profile:IssuerProfile?
     private var rpc:Task<Data,Error>?
     private static let service="app.zvyaz.qr-issuer"
@@ -80,7 +80,7 @@ private struct IssuerProfile:Codable {
             guard saved.version==1,saved.id.count==32,saved.publicKey.hasPrefix("ssh-ed25519 "),saved.privateKey.utf8.count<=16384 else{throw QRIssuerFailure.invalid}
             profile=saved;server=saved.server;username=saved.username;pin=saved.pin;publicKey=saved.publicKey
             publicRequestPath=requestURL(saved.id).path
-        }catch {message="Не удалось прочитать отдельный ключ выдачи приглашений. Существующие профили устройств не изменены."}
+        }catch {message=L("Couldn’t read the invitation key. Existing device profiles are unchanged.")}
     }
     private func requestURL(_ id:String)->URL {FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/ORIUM/IssuerRequests/"+id+".public.json")}
     private func save(_ value:IssuerProfile)throws {
@@ -109,13 +109,13 @@ private struct IssuerProfile:Codable {
                 let fd=open(file.path,O_CREAT|O_EXCL|O_WRONLY,0o600);guard fd>=0 else{throw QRIssuerFailure.invalid}
                 let handle=FileHandle(fileDescriptor:fd,closeOnDealloc:true);try handle.write(contentsOf:data);try handle.close()
             }
-            publicRequestPath=file.path;message="Публичный запрос готов. Приватный ключ хранится только в Keychain. Владелец сервера однократно разрешает этот ключ для ограниченной команды выдачи приглашений."
-        }catch {message="Не удалось подготовить отдельный ключ. Существующие ключи и профили устройств не заменялись."}
+            publicRequestPath=file.path;message=L("Public request ready. The private key stays in Keychain. The server owner must authorize this key once for the restricted invitation command.")
+        }catch {message=L("Couldn’t prepare the dedicated key. Existing keys and profiles are unchanged.")}
     }
     func saveServer() {
-        guard !busy,let profile,server.count<=128,username.count<=64,username.range(of:"^[A-Za-z0-9_.-]+$",options:.regularExpression) != nil,pin.range(of:"^SHA256:[A-Za-z0-9+/]{43}$",options:.regularExpression) != nil else{message="Проверьте числовой адрес SSH, аккаунт и независимо сверенный fingerprint сервера.";return}
-        do {try save(IssuerProfile(id:profile.id,privateKey:profile.privateKey,publicKey:profile.publicKey,server:server,username:username,pin:pin,expiresAt:profile.expiresAt));message="Параметры сохранены в Keychain. Разрешение сервером проверяется при создании приглашения."}
-        catch {message="Keychain не сохранил параметры выдачи приглашений."}
+        guard !busy,let profile,server.count<=128,username.count<=64,username.range(of:"^[A-Za-z0-9_.-]+$",options:.regularExpression) != nil,pin.range(of:"^SHA256:[A-Za-z0-9+/]{43}$",options:.regularExpression) != nil else{message=L("Check the numeric SSH address, account and independently verified server fingerprint.");return}
+        do {try save(IssuerProfile(id:profile.id,privateKey:profile.privateKey,publicKey:profile.publicKey,server:server,username:username,pin:pin,expiresAt:profile.expiresAt));message=L("Settings saved to Keychain. The server checks authorization when you create an invitation.")}
+        catch {message=L("Couldn’t save invitation settings to Keychain.")}
     }
     func cancelCurrentRequest(){rpc?.cancel()}
     func cancelAndRevoke(_ reservation:String) {
@@ -139,15 +139,15 @@ struct QRIssuerSetupPanel:View {
     var body:some View {
         VStack(alignment:.leading,spacing:12) {
             Text(issuer.message).font(.caption).foregroundStyle(.secondary)
-            Button(issuer.publicKey.isEmpty ? "Подготовить отдельный ключ выдачи":"Показать публичный запрос") {Task{await issuer.prepareIdentity()}}.disabled(issuer.busy)
+            Button(issuer.publicKey.isEmpty ? L("Prepare Dedicated Invitation Key"):L("Show Public Request")) {Task{await issuer.prepareIdentity()}}.disabled(issuer.busy)
             if !issuer.publicKey.isEmpty {
                 Text(issuer.publicKey).font(.caption.monospaced()).textSelection(.enabled)
-                if let path=issuer.publicRequestPath {Text(path).font(.caption.monospaced()).textSelection(.enabled);Button("Показать запрос в Finder"){NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath:path)])}}
-                TextField("Числовой SSH-адрес сервера и порт",text:$issuer.server)
-                TextField("Аккаунт ограниченной команды",text:$issuer.username)
-                TextField("SSH fingerprint сервера, SHA256:…",text:$issuer.pin)
-                Button("Сохранить параметры выдачи"){issuer.saveServer()}.disabled(issuer.busy)
-                Text("Это отдельное разрешение сервера. Полный административный ключ, пароль и ключ iPhone здесь не используются. Существующие профили устройств сохраняются.").font(.caption).foregroundStyle(.secondary)
+                if let path=issuer.publicRequestPath {Text(path).font(.caption.monospaced()).textSelection(.enabled);Button(L("Show Request in Finder")){NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath:path)])}}
+                TextField(L("Numeric SSH server address and port"),text:$issuer.server)
+                TextField(L("Restricted command account"),text:$issuer.username)
+                TextField(L("Server SSH fingerprint, SHA256:…"),text:$issuer.pin)
+                Button(L("Save Invitation Settings")){issuer.saveServer()}.disabled(issuer.busy)
+                Text(L("This is a separate server permission. It doesn’t use an administrator key, password or iPhone key. Existing profiles are preserved.")).font(.caption).foregroundStyle(.secondary)
             }
         }
     }

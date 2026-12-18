@@ -12,7 +12,7 @@ struct ORIUMConnectionActivity: Widget {
                 Image(systemName:"desktopcomputer").font(.title2)
                 VStack(alignment:.leading,spacing:4) {
                     Text(context.state.name).font(.headline).lineLimit(1).privacySensitive()
-                    Text(context.isStale ? "Статус требует обновления":context.state.label).font(.caption)
+                    Text(context.isStale ? L("Status Needs Refreshing"):context.state.label).font(.caption)
                     if !context.isStale,let metric=context.state.metricLabel {Text(metric).font(.caption.monospacedDigit())}
                     Text(context.state.confirmedAt,style:.time).font(.caption2.monospaced()).foregroundStyle(.secondary)
                 }
@@ -27,9 +27,9 @@ struct ORIUMConnectionActivity: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment:.leading,spacing:6) {
                         Text(context.state.name).font(.headline).lineLimit(1).privacySensitive()
-                        Text(context.isStale ? "Статус требует обновления":context.state.label).font(.caption)
+                        Text(context.isStale ? L("Status Needs Refreshing"):context.state.label).font(.caption)
                         if !context.isStale,let metric=context.state.metricLabel {Text(metric).font(.caption.monospacedDigit())}
-                        HStack {Text("Подтверждено");Text(context.state.confirmedAt,style:.time)}.font(.caption2).foregroundStyle(.secondary)
+                        HStack {Text(L("Verified"));Text(context.state.confirmedAt,style:.time)}.font(.caption2).foregroundStyle(.secondary)
                     }.frame(maxWidth:.infinity,alignment:.leading)
                 }
             } compactLeading: {

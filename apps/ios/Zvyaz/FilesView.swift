@@ -36,71 +36,71 @@ private struct FilesBrowser: View {
                 if files.busy { transferCard }
                 if let message = files.message { Text(message).font(.callout).foregroundStyle(ZColor.muted).fixedSize(horizontal: false, vertical: true) }
                 directory
-                Text("По одному файлу до 1 ГиБ. Файлы с тем же именем не заменяются.")
+                Text(L("One file at a time, up to 1 GiB. Existing files won’t be replaced."))
                     .font(.caption).foregroundStyle(ZColor.muted).fixedSize(horizontal: false, vertical: true)
             }.padding(20).frame(maxWidth: 720).frame(maxWidth: .infinity)
         }.background(ZBackdrop()).foregroundStyle(ZColor.ink)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let url = files.download { downloadedCard(url).padding(.horizontal, 16).padding(.vertical, 12).background(.regularMaterial) }
         }
-        .navigationTitle("Файлы").navigationBarTitleDisplayMode(.inline).accessibilityIdentifier("files.screen")
+        .navigationTitle(L("Files")).navigationBarTitleDisplayMode(.inline).accessibilityIdentifier("files.screen")
         .onAppear { if model.filesAvailable { files.list() } }
         .onDisappear { files.cancel() }
         .onChange(of: files.download) { _, url in
             if url != nil && model.filesAvailable { exporting = true }
         }
         .onChange(of: files.path) { _, path in address = path; search = "" }
-        .alert("Открыть папку на компьютере", isPresented: $editingPath) {
-            TextField("Путь, например . или /", text: $address).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("files.path")
-            Button("Открыть") { search = ""; files.list(address) }
-            Button("Отмена", role: .cancel) {}
-        } message: { Text("Чтобы открыть домашнюю папку, введите точку.") }
+        .alert(L("Open Folder on Computer"), isPresented: $editingPath) {
+            TextField(L("Path, such as . or /"), text: $address).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("files.path")
+            Button(L("Open")) { search = ""; files.list(address) }
+            Button(L("Cancel (alternate)"), role: .cancel) {}
+        } message: { Text(L("Enter a period to open your home folder.")) }
         .fileImporter(isPresented: $importer, allowedContentTypes: [.data]) { result in
             switch result {
             case .success(let url): uploadURL = url
-            case .failure: files.message = "Не удалось получить выбранный файл из «Файлов»."
+            case .failure: files.message = L("Couldn’t retrieve the selected file from Files.")
             }
         }
-        .confirmationDialog("Загрузить на компьютер?", isPresented: Binding(get: { uploadURL != nil }, set: { if !$0 { uploadURL = nil } }), titleVisibility: .visible) {
-            Button("Загрузить в эту папку") { search = ""; if let url = uploadURL { files.upload(url) }; uploadURL = nil }
-            Button("Отмена", role: .cancel) { uploadURL = nil }
-        } message: { Text("Файл: " + (uploadURL?.lastPathComponent ?? "") + "\nПапка на компьютере: " + files.path) }
-        .confirmationDialog("Скачать на iPhone?", isPresented: Binding(get: { selectedDownload != nil }, set: { if !$0 { selectedDownload = nil } }), titleVisibility: .visible) {
-            Button("Скачать") { if let entry = selectedDownload { files.fetch(entry) }; selectedDownload = nil }
-        } message: { Text((selectedDownload?.name ?? "") + "\nПосле скачивания выберите папку на iPhone или в iCloud.") }
+        .confirmationDialog(L("Upload to Computer?"), isPresented: Binding(get: { uploadURL != nil }, set: { if !$0 { uploadURL = nil } }), titleVisibility: .visible) {
+            Button(L("Upload to This Folder")) { search = ""; if let url = uploadURL { files.upload(url) }; uploadURL = nil }
+            Button(L("Cancel (alternate)"), role: .cancel) { uploadURL = nil }
+        } message: { Text(L("File: ") + (uploadURL?.lastPathComponent ?? "") + L("\nFolder on computer: ") + files.path) }
+        .confirmationDialog(L("Download to iPhone?"), isPresented: Binding(get: { selectedDownload != nil }, set: { if !$0 { selectedDownload = nil } }), titleVisibility: .visible) {
+            Button(L("Download")) { if let entry = selectedDownload { files.fetch(entry) }; selectedDownload = nil }
+        } message: { Text((selectedDownload?.name ?? "") + L("\nAfter downloading, choose a folder on your iPhone or in iCloud.")) }
         .sheet(isPresented: $exporting) { if let url = files.download { SFTPExportPicker(url: url) } }
     }
     private var location: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Открытая папка на компьютере").font(.subheadline).foregroundStyle(.secondary)
+            Text(L("Current folder on computer")).font(.subheadline).foregroundStyle(.secondary)
             if files.hasDirectory {
                 Text(files.path).font(.body.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("files.currentPath")
             } else {
                 if !model.connected {
-                    Text("Нет связи").font(.headline)
-                    Text("Подключите компьютер на вкладке «Устройства».")
+                    Text(L("Offline")).font(.headline)
+                    Text(L("Connect to a computer in Devices."))
                         .font(.caption).foregroundStyle(ZColor.muted)
                 } else if !model.filesAvailable {
-                    Text("В настройках устройства укажите имя сеанса в разделе «Рабочая среда».")
+                    Text(L("Enter a session name under Workspace in Device Settings."))
                 } else if !files.busy {
-                    Text("Откройте папку").font(.headline)
+                    Text(L("Open a Folder")).font(.headline)
                 }
             }
             HStack(spacing: 10) {
                 Button { search = ""; files.list(".") } label: { Image(systemName: "house").frame(width: 44, height: 44) }
-                    .accessibilityLabel("Домашняя папка компьютера")
+                    .accessibilityLabel(L("Computer’s Home Folder"))
                 Button { search = ""; files.list(files.childPath("..")) } label: { Image(systemName: "arrow.up").frame(width: 44, height: 44) }
-                    .accessibilityLabel("Папка выше").disabled(!files.hasDirectory)
+                    .accessibilityLabel(L("Parent Folder")).disabled(!files.hasDirectory)
                 Spacer(minLength: 0)
                 if !size.isAccessibilitySize { pathButton }
                 Button { files.list() } label: { Image(systemName: "arrow.clockwise").frame(width: 44, height: 44) }
-                    .accessibilityLabel("Обновить папку")
+                    .accessibilityLabel(L("Refresh Folder"))
             }
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .buttonStyle(.borderless).controlSize(.large).disabled(!ready)
             if size.isAccessibilitySize { pathButton.disabled(!ready) }
             Button { importer = true } label: {
-                Label("Загрузить сюда с iPhone", systemImage: "square.and.arrow.up").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 5)
+                Label(L("Upload Here from iPhone"), systemImage: "square.and.arrow.up").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 5)
             }.buttonStyle(.borderedProminent).tint(ZColor.accent).disabled(!ready || !files.hasDirectory).accessibilityIdentifier("files.upload")
         }.modifier(ZPanel())
     }
@@ -109,17 +109,17 @@ private struct FilesBrowser: View {
             address = files.hasDirectory ? files.path : "."
             editingPath = true
         } label: {
-            Text("Путь…").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            Text(L("Path…")).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
         }
-        .accessibilityLabel("Открыть другой путь")
+        .accessibilityLabel(L("Open Another Path"))
         .accessibilityIdentifier("files.openPath")
     }
     private func uploadedCard(_ uploaded: UploadedRemoteFile) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("Загружено на компьютер", systemImage: "checkmark.circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(.green)
+            Label(L("Uploaded to Computer"), systemImage: "checkmark.circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(.green)
             Text(uploaded.name).font(.headline).fixedSize(horizontal: false, vertical: true)
             Text(uploaded.path).font(.caption.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-            Button("Скачать этот файл на iPhone", systemImage: "arrow.down.circle") { files.fetchUploaded() }
+            Button(L("Download This File to iPhone"), systemImage: "arrow.down.circle") { files.fetchUploaded() }
                 .buttonStyle(.bordered).disabled(!ready).accessibilityIdentifier("files.downloadUploaded")
         }.frame(maxWidth: .infinity, alignment: .leading).modifier(ZPanel())
     }
@@ -129,7 +129,7 @@ private struct FilesBrowser: View {
             layout {
                 Text(files.activity).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                 if !size.isAccessibilitySize { Spacer(minLength: 8) }
-                Button("Отменить", role: .cancel) { files.cancel(message: "Операция отменена. Временный .part на компьютере может потребовать удаления.") }.font(.callout).frame(minHeight: 44)
+                Button(L("Cancel"), role: .cancel) { files.cancel(message: L("Canceled. You may need to remove a temporary .part file on the computer.")) }.font(.callout).frame(minHeight: 44)
             }
             if files.progress > 0 { ProgressView(value: files.progress).accessibilityLabel(files.activity) } else { ProgressView().accessibilityLabel(files.activity).frame(maxWidth: .infinity, alignment: .leading) }
         }.modifier(ZPanel())
@@ -137,23 +137,23 @@ private struct FilesBrowser: View {
     private func downloadedCard(_ url: URL) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label("Готово к сохранению", systemImage: "checkmark.circle.fill").font(.caption.weight(.semibold)).foregroundStyle(.green)
+                Label(L("Ready to Save"), systemImage: "checkmark.circle.fill").font(.caption.weight(.semibold)).foregroundStyle(.green)
                 Spacer()
                 Text(url.lastPathComponent).font(.caption).lineLimit(1).foregroundStyle(ZColor.muted)
             }
-            Button("Сохранить в Файлы", systemImage: "square.and.arrow.down") { exporting = true }
+            Button(L("Save to Files"), systemImage: "square.and.arrow.down") { exporting = true }
                 .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).buttonStyle(.borderedProminent).tint(ZColor.accent).accessibilityIdentifier("files.save")
         }
     }
     private var directory: some View {
         let rows = visible
         return VStack(alignment: .leading, spacing: 12) {
-            HStack { Text("Содержимое папки").font(.headline); Spacer(); Text("\(files.entries.count)").font(.caption.monospaced()).foregroundStyle(ZColor.muted) }
+            HStack { Text(L("Folder Contents")).font(.headline); Spacer(); Text("\(files.entries.count)").font(.caption.monospaced()).foregroundStyle(ZColor.muted) }
             if !files.entries.isEmpty {
-                TextField("Найти в этой папке", text: $search).textInputAutocapitalization(.never).autocorrectionDisabled().font(.subheadline).padding(10).background(ZColor.canvas, in: RoundedRectangle(cornerRadius: 10))
+                TextField(L("Search this folder"), text: $search).textInputAutocapitalization(.never).autocorrectionDisabled().font(.subheadline).padding(10).background(ZColor.canvas, in: RoundedRectangle(cornerRadius: 10))
             }
             if rows.isEmpty {
-                Text(search.isEmpty ? (files.busy ? "Чтение…" : "Нет элементов или папка ещё не открыта") : "Нет совпадений в показанном списке")
+                Text(search.isEmpty ? (files.busy ? L("Reading…") : L("This folder is empty or hasn’t been opened yet")) : L("No matches in the current list"))
                     .font(.subheadline).foregroundStyle(ZColor.muted).padding(.vertical, 14)
             }
             LazyVStack(spacing: 0) {
@@ -162,13 +162,13 @@ private struct FilesBrowser: View {
                     if entry.id != rows.last?.id { Divider().overlay(ZColor.line) }
                 }
             }
-            if files.truncated { Text("Показаны первые 128 элементов. Откройте более узкую папку по пути.").font(.caption).foregroundStyle(ZColor.muted) }
+            if files.truncated { Text(L("Showing the first 128 items. Enter a more specific folder path.")).font(.caption).foregroundStyle(ZColor.muted) }
         }.modifier(ZPanel())
     }
     @ViewBuilder private func fileRow(_ entry: RemoteFileEntry) -> some View {
         if entry.kind == "directory" {
             Button { search = ""; files.list(files.childPath(entry.name)) } label: { fileContents(entry) }
-                .buttonStyle(.plain).disabled(!ready).accessibilityLabel("Открыть папку " + entry.name)
+                .buttonStyle(.plain).disabled(!ready).accessibilityLabel(L("Open folder ") + entry.name)
         } else { fileContents(entry) }
     }
     private func fileContents(_ entry: RemoteFileEntry) -> some View {
@@ -177,14 +177,14 @@ private struct FilesBrowser: View {
                 .font(.system(size: 21)).foregroundStyle(entry.kind == "directory" ? ZColor.accent : ZColor.muted).frame(width: 30)
             VStack(alignment: .leading, spacing: 4) {
                 Text(entry.name).font(.subheadline.weight(.medium)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-                Text(entry.kind == "directory" ? "Папка" : entry.kind == "file" ? entry.size.map { ByteCountFormatter.string(fromByteCount: Int64(clamping: $0), countStyle: .file) } ?? "Файл" : "Ссылка или специальный файл")
+                Text(entry.kind == "directory" ? L("Folder") : entry.kind == "file" ? entry.size.map { ByteCountFormatter.string(fromByteCount: Int64(clamping: $0), countStyle: .file) } ?? L("File") : L("Link or special file"))
                     .font(.caption).foregroundStyle(ZColor.muted)
             }
             if entry.kind == "directory" {
                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(ZColor.muted).frame(width: 24, height: 44)
             } else if entry.kind == "file" {
-                Button("Скачать") { selectedDownload = entry }.font(.subheadline).buttonStyle(.borderless).disabled(!ready).frame(minHeight: 44)
-                    .accessibilityLabel("Скачать " + entry.name)
+                Button(L("Download")) { selectedDownload = entry }.font(.subheadline).buttonStyle(.borderless).disabled(!ready).frame(minHeight: 44)
+                    .accessibilityLabel(L("Download ") + entry.name)
             }
         }.padding(.vertical, 8).contentShape(Rectangle())
     }

@@ -31,7 +31,7 @@ import Network
         service.setTXTRecord(NetService.data(fromTXTRecord:["v":Data("1".utf8),"endpoint":Data(address.utf8)]));service.publish();self.service=service
     }
     @Published private(set) var running=false
-    @Published private(set) var message="Выключено. Адрес не выбирается автоматически."
+    @Published private(set) var message=L("Off. Select an address manually.")
     private var process:Process?
     private var input:FileHandle?
     func start() {
@@ -39,7 +39,7 @@ import Network
         do {
             let deadline:Date?
             do { deadline = try pairingLANDeadline() }
-            catch { message = "LAN не включён: завершите отзыв ключа в «Устройствах» или проверьте доступ к Keychain."; return }
+            catch { message = L("LAN unavailable. Finish revoking the key in Devices or check Keychain access."); return }
             var object:[String:Any]=["version":1,"ssh":"127.0.0.1:22","lan":address]
             if let deadline { object["expires_at"] = UInt64(deadline.timeIntervalSince1970) }
             let data=try JSONSerialization.data(withJSONObject:object)
@@ -49,13 +49,13 @@ import Network
             child.terminationHandler={ [weak self] child in Task { @MainActor in
                 guard let self,self.process === child else{return}
                 self.process=nil;self.input=nil;self.running=false;self.starting=false;self.service?.stop();self.service=nil
-                self.message=child.terminationStatus==0 ? "LAN остановлен.":"LAN не запущен или остановлен: проверьте частный числовой адрес, свободный порт и локальный SSH."
+                self.message=child.terminationStatus==0 ? L("LAN stopped."):L("LAN couldn’t start or has stopped. Check the private IP address, port availability and local SSH.")
             }}
             starting=true;try child.run();process=child;input=pipe.fileHandleForWriting
             var length=UInt32(data.count).littleEndian
             var frame=withUnsafeBytes(of:&length){Data($0)};frame.append(data)
             try input?.write(contentsOf:frame)
-            message="Проверка LAN listener…"
+            message=L("Checking LAN listener…")
             Task { [weak self] in
                 let ready=await Task.detached {()->Bool in
                     var wait=pollfd(fd:output.fileHandleForReading.fileDescriptor,events:Int16(POLLIN),revents:0)
@@ -65,18 +65,18 @@ import Network
                     return value["version"] as? Int==1 && value["type"] as? String=="lan_ready"
                 }.value
                 guard let self,self.process === child else{return};self.starting=false
-                if ready,child.isRunning {self.running=true;self.message="Частный LAN listener готов. SSH-ключ и подключение проверяются на iPhone.";self.announce()}
-                else {self.stop();self.message="LAN listener не подтвердил готовность. Проверьте адрес и свободный порт."}
+                if ready,child.isRunning {self.running=true;self.message=L("Private LAN listener ready. Verify the SSH key and connection on iPhone.");self.announce()}
+                else {self.stop();self.message=L("LAN listener didn’t confirm readiness. Check the address and port availability.")}
             }
-        }catch{stop();message="Не удалось запустить LAN-компонент."}
+        }catch{stop();message=L("Couldn’t start the LAN helper.")}
     }
     func stopForPermissionChange() {
         guard running || starting else { return }
         stop()
-        message = "LAN-соединения закрыты: изменены разрешения устройства или приостановлен доступ. После проверки ключей LAN можно включить вручную."
+        message = L("LAN connections closed because device permissions changed or access was paused. Check the keys, then enable LAN manually.")
     }
     func stop() {
-        try? input?.close();input=nil;process?.terminate();process=nil;running=false;starting=false;service?.stop();service=nil;message="LAN остановлен. Relay продолжает работать отдельно."
+        try? input?.close();input=nil;process?.terminate();process=nil;running=false;starting=false;service?.stop();service=nil;message=L("LAN stopped. Relay access runs independently.")
     }
     deinit {try? input?.close()}
 }
@@ -85,18 +85,18 @@ struct LANHostPanel:View {
     @State private var confirm=false
     var body:some View {
         VStack(alignment:.leading,spacing:14) {
-            Label("Прямое LAN-подключение",systemImage:"point.3.connected.trianglepath.dotted").font(.title3.bold())
-            TextField("Частный адрес этого Mac: 192.168.1.20:19231",text:$controller.address).disabled(controller.running || controller.starting)
-            if !controller.running && !controller.starting {ForEach(controller.addresses,id:\.self){address in Button("Выбрать "+address){controller.address=address}};Button("Обновить адреса"){controller.refreshAddresses()}}
-            Toggle("Разрешить обнаружение в локальной сети",isOn:$controller.advertise).disabled(controller.running || controller.starting)
-            Text("При включении обнаружения публикуется только имя ORIUM Host и выбранный частный адрес. Объявление не подтверждает SSH-доверие.").font(.caption).foregroundStyle(.secondary)
+            Label(L("Direct LAN Connection"),systemImage:"point.3.connected.trianglepath.dotted").font(.title3.bold())
+            TextField(L("Private address of this Mac: 192.168.1.20:19231"),text:$controller.address).disabled(controller.running || controller.starting)
+            if !controller.running && !controller.starting {ForEach(controller.addresses,id:\.self){address in Button(L("Select ")+address){controller.address=address}};Button(L("Refresh Addresses")){controller.refreshAddresses()}}
+            Toggle(L("Allow Local Network Discovery"),isOn:$controller.advertise).disabled(controller.running || controller.starting)
+            Text(L("Discovery advertises only the ORIUM Host name and selected private address. Discovery doesn’t establish SSH trust.")).font(.caption).foregroundStyle(.secondary)
             Text(controller.message).font(.caption).foregroundStyle(.secondary)
-            if controller.running {Button("Остановить LAN",role:.destructive){controller.stop()}}
-            else {Button("Включить LAN…"){confirm=true}.disabled(controller.address.isEmpty || controller.starting)}
-            Text("Только выбранный частный числовой адрес. До 4 подключений и 8 новых в минуту; сессия до часа. Назначение — исключительно 127.0.0.1:22. SSH проверяет ключи; система, firewall, Happ и маршруты не изменяются. Выход из ORIUM Host, приостановка доступа, изменение QR-разрешений или ближайший срок доверия закрывают LAN listener и его соединения. При отзыве ключа повторное включение заблокировано до завершения отзыва.").font(.caption).foregroundStyle(.secondary)
+            if controller.running {Button(L("Stop LAN"),role:.destructive){controller.stop()}}
+            else {Button(L("Enable LAN…")){confirm=true}.disabled(controller.address.isEmpty || controller.starting)}
+            Text(L("Only the selected numeric private address is used. Up to 4 connections, 8 new ones per minute and one hour per session. The only destination is 127.0.0.1:22. SSH verifies keys. System settings, firewall, Happ and routes are unchanged. Quitting ORIUM Host, pausing access, changing QR permissions or reaching the earliest trust expiry closes the LAN listener and its connections. LAN stays disabled until any pending key revocation is complete.")).font(.caption).foregroundStyle(.secondary)
         }.onAppear{controller.refreshAddresses()}.padding(24).background(.regularMaterial,in:RoundedRectangle(cornerRadius:20))
-        .confirmationDialog("Открыть LAN endpoint на указанном частном адресе?",isPresented:$confirm) {
-            Button("Включить LAN"){controller.start()}
-        }message:{Text("Устройства этой локальной сети смогут обратиться к SSH через ORIUM, но доступ останется защищён SSH-ключами. Публичные и wildcard-адреса запрещены. На iPhone укажите тот же адрес, сохранив проверенный SSH pin.")}
+        .confirmationDialog(L("Enable LAN on This Private Address?"),isPresented:$confirm) {
+            Button(L("Enable LAN")){controller.start()}
+        }message:{Text(L("Devices on this network can reach SSH through ORIUM. SSH keys still protect access. Public and wildcard addresses aren’t allowed. Use the same address on iPhone and keep the verified host key pinned."))}
     }
 }

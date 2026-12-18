@@ -6,7 +6,7 @@ struct ConnectionRecord: Codable, Identifiable {
     let state: String
     static let allowed = ["connecting", "connected", "reconnecting", "waiting_network", "disconnected"]
     var title: String {
-        switch state { case "connecting": "Начато подключение"; case "connected": "SSH подключён"; case "reconnecting": "Восстановление соединения"; case "waiting_network": "Ожидание сети"; default: "Отключено" }
+        switch state { case "connecting": L("Connecting"); case "connected": L("SSH connected"); case "reconnecting": L("Restoring connection"); case "waiting_network": L("Waiting for network"); default: L("Disconnected") }
     }
 }
 struct ConnectionHistory: Codable {

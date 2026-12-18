@@ -36,7 +36,9 @@ ORIUM — нативное приложение с открытым исходн
 
 </details>
 
-*Снимки сделаны в iOS Simulator и на изолированных экранах SwiftUI. Передача файла и показатели памяти показаны на тестовых данных. Интерфейс приложения сейчас на русском языке.*
+*Снимки сделаны в iOS Simulator и на изолированных экранах SwiftUI. Передача файла и показатели памяти показаны на тестовых данных.*
+
+**Язык.** На iPhone и в Host для macOS откройте «Настройки → Язык». По умолчанию используется язык системы, для неподдерживаемых языков — английский. Выбор сохраняется. Окно Host для Windows и сообщения CLI для Linux поддерживают русский и английский. Перед запуском можно задать переменную окружения `ORIUM_LANGUAGE=ru` или `ORIUM_LANGUAGE=en`. Техническая диагностика может оставаться на английском.
 
 ## Возможности
 
@@ -72,21 +74,21 @@ Host передаёт поток локальному SSH-серверу по з
 ### 1. Соберите приложения для Mac и iPhone
 
 ```sh
-git clone --branch codex/stabilize-v1 https://github.com/abobafrog/orium.git
+git clone https://github.com/abobafrog/orium.git
 cd orium
 rustup toolchain install 1.95.0 --profile minimal
 rustup override set 1.95.0
 rustup target add aarch64-apple-ios aarch64-apple-ios-sim
 ORIUM_PUBLIC_BUILD=1 bash scripts/build-macos.sh
 bash scripts/build-ios.sh
-open apps/ios/Zvyaz.xcodeproj
+open apps/ios/*.xcodeproj
 ```
 
 Выполняйте команды в свежей копии репозитория. Скрипт iOS собирает Rust XCFramework и не перезаписывает существующий. Для Mac используется локальная подпись ad hoc. Перенесите `build/ORIUM Host.app` в «Программы» и откройте. При сборке SSH не включается. [Настройка Mac](./docs/SETUP_MAC.md) · [Офлайн-пакеты](./docs/OFFLINE_INSTALL.md)
 
 ### 2. Установите приложение на iPhone
 
-В Xcode дождитесь загрузки SwiftTerm. Выберите свою команду Apple для приложения и ORIUMActivity. Задайте уникальные Bundle ID так, чтобы идентификатор расширения начинался с идентификатора приложения. Выберите iPhone и запустите схему Zvyaz. Подпись Personal Team нужно периодически обновлять. При обновлении сохраняйте команду и идентификаторы. Установки этой версии через App Store или TestFlight нет. [Сборка и подпись](./docs/SETUP_IPHONE.md)
+В Xcode дождитесь загрузки SwiftTerm. Выберите свою команду Apple для приложения и ORIUMActivity. Задайте уникальные Bundle ID так, чтобы идентификатор расширения начинался с идентификатора приложения. Выберите iPhone и запустите схему приложения iOS. Подпись Personal Team нужно периодически обновлять. При обновлении сохраняйте команду и идентификаторы. Установки этой версии через App Store или TestFlight нет. [Сборка и подпись](./docs/SETUP_IPHONE.md)
 
 ### 3. Подключитесь к Mac
 

@@ -2,6 +2,25 @@
 use anyhow::{Result, bail, ensure};
 use tokio_util::sync::CancellationToken;
 use zvyaz_mac_agent::host_config::Config;
+fn russian(locale: &str) -> bool {
+    locale
+        .split(['_', '-', '.', '@'])
+        .next()
+        .is_some_and(|lang| lang.eq_ignore_ascii_case("ru"))
+}
+
+fn message<'a>(english: &'a str, ru: &'a str) -> &'a str {
+    let locale = ["ORIUM_LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"]
+        .into_iter()
+        .filter_map(|key| std::env::var(key).ok())
+        .find(|value| !value.is_empty() && value != "system");
+    if locale.as_deref().is_some_and(russian) {
+        ru
+    } else {
+        english
+    }
+}
+
 #[tokio::main(flavor = "multi_thread", worker_threads = 2)]
 async fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
@@ -26,12 +45,24 @@ async fn main() -> Result<()> {
     }
     if args == ["install"] {
         let path = zvyaz_mac_agent::windows_install::install()?;
-        println!("Installed ORIUM Host at {}", path.display());
         println!(
-            "Binary only. No service, SSH, firewall, PATH, credentials or VPN settings changed."
+            "{} {}",
+            message("Installed ORIUM Host at", "ORIUM Host установлен в"),
+            path.display()
         );
         println!(
-            "Next: prepare an approved loopback-only SSH endpoint and a separate trusted device profile."
+            "{}",
+            message(
+                "Binary only. No service, SSH, firewall, PATH, credentials or VPN settings changed.",
+                "Установлен только исполняемый файл. Службы, SSH, брандмауэр, PATH, учётные данные и VPN не изменены."
+            )
+        );
+        println!(
+            "{}",
+            message(
+                "Next: prepare an approved loopback-only SSH endpoint and a separate trusted device profile.",
+                "Подготовьте отдельную точку доступа SSH на loopback и профиль доверенного устройства."
+            )
         );
         return Ok(());
     }
@@ -57,10 +88,20 @@ async fn main() -> Result<()> {
         std::io::stdin().take(4097).read_to_end(&mut data)?;
         ensure!(
             !data.is_empty() && data.len() <= 4096,
-            "bounded nonempty diagnostic input required"
+            "{}",
+            message(
+                "bounded nonempty diagnostic input required",
+                "Для диагностики нужны непустые данные размером до 4096 байт."
+            )
         );
         zvyaz_mac_agent::windows_profile::verify(&data)?;
-        println!("DPAPI current-user roundtrip passed. No file or socket created.");
+        println!(
+            "{}",
+            message(
+                "DPAPI current-user roundtrip passed. No file or socket created.",
+                "Проверка DPAPI прошла успешно. Файлы и сокеты не создавались."
+            )
+        );
         return Ok(());
     }
     if args == ["profile-import", "-"] {
@@ -71,23 +112,48 @@ async fn main() -> Result<()> {
             .read_to_end(&mut bytes)?;
         ensure!(
             bytes.len() <= zvyaz_protocol::CONFIG_LIMIT,
-            "configuration too large"
+            "{}",
+            message(
+                "configuration too large",
+                "Слишком большой файл конфигурации."
+            )
         );
-        let config: Config =
-            serde_json::from_slice(&bytes).map_err(|_| anyhow::anyhow!("invalid configuration"))?;
+        let config: Config = serde_json::from_slice(&bytes).map_err(|_| {
+            anyhow::anyhow!(
+                "{}",
+                message("invalid configuration", "Недопустимая конфигурация.")
+            )
+        })?;
         config.validate()?;
         zvyaz_mac_agent::windows_profile::save(&bytes)?;
         println!(
-            "Profile protected for the current Windows user with DPAPI. No service or SSH setting changed."
+            "{}",
+            message(
+                "Profile protected for the current Windows user with DPAPI. No service or SSH setting changed.",
+                "Профиль защищён DPAPI для текущего пользователя Windows. Службы и SSH не изменены."
+            )
         );
         return Ok(());
     }
     if args == ["profile-check"] {
         let bytes = zvyaz_mac_agent::windows_profile::load()?;
-        let config: Config = serde_json::from_slice(&bytes)
-            .map_err(|_| anyhow::anyhow!("invalid protected profile"))?;
+        let config: Config = serde_json::from_slice(&bytes).map_err(|_| {
+            anyhow::anyhow!(
+                "{}",
+                message(
+                    "invalid protected profile",
+                    "Защищённый профиль недействителен."
+                )
+            )
+        })?;
         config.validate()?;
-        println!("DPAPI profile validated for current user. No sockets or services opened.");
+        println!(
+            "{}",
+            message(
+                "DPAPI profile validated for current user. No sockets or services opened.",
+                "Профиль DPAPI проверен для текущего пользователя. Сокеты и службы не открывались."
+            )
+        );
         return Ok(());
     }
     let saved = args == ["run-saved"] || args == ["--supervised-saved"];
@@ -98,16 +164,35 @@ async fn main() -> Result<()> {
             || credential
             || saved
             || (args.len() == 2 && args[1] == "-" && ["check", "run"].contains(&args[0].as_str())),
-        "usage: orium-host install (Windows) | information | check - | run - (private JSON on stdin)"
+        "{}",
+        message(
+            "usage: orium-host install (Windows) | information | check - | run - (private JSON on stdin)",
+            "Использование: orium-host install (Windows) | information | check - | run - (закрытый JSON через stdin)"
+        )
     );
     let stop = CancellationToken::new();
     let config: Config = if credential {
         let bytes = zvyaz_mac_agent::systemd_credential::load()?;
-        serde_json::from_slice(&bytes)
-            .map_err(|_| anyhow::anyhow!("invalid systemd Host credential"))?
+        serde_json::from_slice(&bytes).map_err(|_| {
+            anyhow::anyhow!(
+                "{}",
+                message(
+                    "invalid systemd Host credential",
+                    "Недопустимые учётные данные Host в systemd."
+                )
+            )
+        })?
     } else if saved {
         let bytes = zvyaz_mac_agent::windows_profile::load()?;
-        serde_json::from_slice(&bytes).map_err(|_| anyhow::anyhow!("invalid protected profile"))?
+        serde_json::from_slice(&bytes).map_err(|_| {
+            anyhow::anyhow!(
+                "{}",
+                message(
+                    "invalid protected profile",
+                    "Защищённый профиль недействителен."
+                )
+            )
+        })?
     } else if supervised {
         use std::io::Read;
         let mut size = [0; 4];
@@ -115,12 +200,20 @@ async fn main() -> Result<()> {
         let size = u32::from_le_bytes(size) as usize;
         ensure!(
             size <= zvyaz_protocol::CONFIG_LIMIT,
-            "configuration too large"
+            "{}",
+            message(
+                "configuration too large",
+                "Слишком большой файл конфигурации."
+            )
         );
         let mut bytes = zeroize::Zeroizing::new(vec![0; size]);
         std::io::stdin().read_exact(&mut bytes)?;
-        let value =
-            serde_json::from_slice(&bytes).map_err(|_| anyhow::anyhow!("invalid configuration"))?;
+        let value = serde_json::from_slice(&bytes).map_err(|_| {
+            anyhow::anyhow!(
+                "{}",
+                message("invalid configuration", "Недопустимая конфигурация.")
+            )
+        })?;
         let parent = stop.clone();
         std::thread::spawn(move || {
             let _ = std::io::stdin().read(&mut [0; 1]);
@@ -140,7 +233,13 @@ async fn main() -> Result<()> {
         });
     }
     if args.first().is_some_and(|arg| arg == "check") {
-        println!("Host configuration valid; no sockets/services/settings changed");
+        println!(
+            "{}",
+            message(
+                "Host configuration valid; no sockets/services/settings changed",
+                "Конфигурация Host корректна. Сокеты, службы и настройки не изменены."
+            )
+        );
         return Ok(());
     }
     if let Some(expiry) = config.expires_at {
@@ -183,7 +282,7 @@ async fn main() -> Result<()> {
     }
     tokio::select! {
         _=stop.cancelled()=>{},
-        done=tasks.join_next()=>{stop.cancel();if let Some(done)=done {done??;}else{bail!("Host transport stopped");}}
+        done=tasks.join_next()=>{stop.cancel();if let Some(done)=done {done??;}else{bail!("{}", message("Host transport stopped", "Транспорт Host остановлен."));}}
     }
     stop.cancel();
     tasks.abort_all();
@@ -194,6 +293,15 @@ async fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn host_languages() {
+        for locale in ["ru_RU.UTF-8", "ru", "ru-RU"] {
+            assert!(russian(locale));
+        }
+        for locale in ["en", "C", "rust", "de_DE"] {
+            assert!(!russian(locale));
+        }
+    }
     #[test]
     fn portable_host_refuses_remote_ssh_and_wildcard_lan() {
         let mut config = Config {

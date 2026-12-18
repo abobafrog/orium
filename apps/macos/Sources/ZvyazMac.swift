@@ -9,24 +9,26 @@ struct ZvyazMac: App {
     @StateObject private var monitor = HostMonitor()
     @StateObject private var screen=ScreenPreviewController()
     @StateObject private var git=GitAccessController()
+    @AppStorage(AppLanguage.key) private var language = "system"
     @Environment(\.openWindow) private var openWindow
     var body: some Scene {
         Window("ORIUM Host", id: "setup") {
             MacWorkspace(git:git,screen:screen,helper:helper,monitor:monitor)
+                .environment(\.locale, Locale(identifier: AppLanguage.resolve(language)))
                 .frame(minWidth: 720, minHeight: 520)
         }.defaultSize(width: 940, height: 660)
         MenuBarExtra("ORIUM Host", image: helper.transportState == "forwarding" ? "ORIUMMenuActiveTemplate" : helper.running ? "ORIUMMenuTemplate" : "ORIUMMenuStoppedTemplate") {
-            Button("Открыть ORIUM Host") {
+            Button(L("Open ORIUM Host")) {
                 openWindow(id: "setup")
                 NSApplication.shared.activate(ignoringOtherApps: true)
             }
             Divider()
             VStack(alignment: .leading, spacing: 14) {
                 Text("ORIUM").font(.headline).tracking(3)
-                Label(helper.running ? "Помощник запущен" : "Помощник остановлен", systemImage: helper.running ? "checkmark.circle" : "pause.circle")
+                Label(helper.running ? L("Helper Running") : L("Helper Stopped"), systemImage: helper.running ? "checkmark.circle" : "pause.circle")
                 Text(helper.transportLabel).font(.caption).foregroundStyle(.secondary)
-                Text("TCP-туннель не подтверждает вход SSH пользователя.").font(.caption2).foregroundStyle(.secondary)
-                Button(helper.running ? "Приостановить доступ" : "Запустить помощник") { if helper.running { helper.stop() } else { helper.start() } }
+                Text(L("A TCP tunnel doesn’t confirm SSH sign-in.")).font(.caption2).foregroundStyle(.secondary)
+                Button(helper.running ? L("Pause Access") : L("Start Helper")) { if helper.running { helper.stop() } else { helper.start() } }
                 if let error = helper.error { Text(error).font(.caption).foregroundStyle(.orange) }
             }.padding(18).frame(width: 300)
         }.menuBarExtraStyle(.window)
@@ -34,7 +36,7 @@ struct ZvyazMac: App {
 }
 
 private enum MacSection: String, CaseIterable, Identifiable {
-    case overview = "Обзор", monitor = "Мониторинг", devices = "Устройства", security = "Безопасность", diagnostics = "Диагностика", settings = "Настройки"
+    case overview = "Overview", monitor = "Monitoring", devices = "Devices", security = "Security", diagnostics = "Diagnostics", settings = "Settings"
     var id: String { rawValue }
     var symbol: String { switch self { case .overview: "square.grid.2x2"; case .monitor: "chart.xyaxis.line"; case .devices: "iphone"; case .security: "lock.shield"; case .diagnostics: "waveform.path.ecg"; case .settings: "slider.horizontal.3" } }
 }
@@ -51,27 +53,27 @@ private struct MacWorkspace: View {
         NavigationSplitView {
             VStack(alignment: .leading, spacing: 24) {
                 Text("ORIUM").font(.title2.bold()).tracking(4).padding(.horizontal, 18).padding(.top, 24)
-                List(MacSection.allCases, selection: $section) { item in Label(item.rawValue, systemImage: item.symbol).foregroundStyle(.primary).tag(item) }.listStyle(.sidebar)
-                Label(helper.running ? "Процесс работает" : "Доступ приостановлен", systemImage: helper.running ? "circle.fill" : "pause.circle")
+                List(MacSection.allCases, selection: $section) { item in Label(L(item.rawValue), systemImage: item.symbol).foregroundStyle(.primary).tag(item) }.listStyle(.sidebar)
+                Label(helper.running ? L("Process Running") : L("Access Paused"), systemImage: helper.running ? "circle.fill" : "pause.circle")
                     .font(.caption).foregroundStyle(helper.running ? .green : .secondary).padding(18)
             }.navigationSplitViewColumnWidth(min: 185, ideal: 210, max: 250)
         } detail: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    Text(section?.rawValue ?? "Обзор").font(.largeTitle.bold()).tracking(-0.7)
+                    Text(section.map { L($0.rawValue) } ?? L("Overview")).font(.largeTitle.bold()).tracking(-0.7)
                     switch section ?? .overview {
                     case .overview:
                         card {
-                            Label(Host.current().localizedName ?? "Этот Mac", systemImage: "laptopcomputer").font(.title2.weight(.semibold))
-                            Text(ProcessInfo.processInfo.operatingSystemVersionString).font(.caption.monospaced()).foregroundStyle(.secondary)
-                            Label(helper.running ? "Помощник запущен" : "Помощник остановлен", systemImage: helper.running ? "checkmark.shield" : "pause.circle").accessibilityIdentifier("helper.status")
+                            Label(Host.current().localizedName ?? L("This Mac"), systemImage: "laptopcomputer").font(.title2.weight(.semibold))
+                            Text(verbatim: "macOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion).\(ProcessInfo.processInfo.operatingSystemVersion.minorVersion).\(ProcessInfo.processInfo.operatingSystemVersion.patchVersion)").font(.caption.monospaced()).foregroundStyle(.secondary)
+                            Label(helper.running ? L("Helper Running") : L("Helper Stopped"), systemImage: helper.running ? "checkmark.shield" : "pause.circle").accessibilityIdentifier("helper.status")
                             if helper.running { Text(helper.transportLabel).accessibilityIdentifier("helper.transport") }
-                            Button(helper.running ? "Приостановить удалённый доступ" : "Запустить помощник") { if helper.running { helper.stop() } else { helper.start() } }.buttonStyle(.borderedProminent).controlSize(.large).accessibilityIdentifier("helper.toggle")
+                            Button(helper.running ? L("Pause Remote Access") : L("Start Helper")) { if helper.running { helper.stop() } else { helper.start() } }.buttonStyle(.borderedProminent).controlSize(.large).accessibilityIdentifier("helper.toggle")
                         }
                         card {
-                            Text("Защищённый маршрут").font(.headline)
+                            Text(L("Secure Route")).font(.headline)
                             Text("ORIUM  →  ORIUM Relay  →  ORIUM Host  →  SSH").font(.system(.body, design: .monospaced)).textSelection(.enabled)
-                            Text("Подключитесь с iPhone. Статус входа по SSH виден на телефоне.").foregroundStyle(.secondary)
+                            Text(L("Connect from your iPhone to check SSH sign-in status.")).foregroundStyle(.secondary)
                         }
                     case .monitor:
                         HostMonitorView(monitor: monitor)
@@ -79,31 +81,32 @@ private struct MacWorkspace: View {
                         MacPairingPanel(root: helper)
                     case .security:
                         card {
-                            Label("Ключи остаются на устройствах", systemImage: "key.horizontal").font(.title3.bold())
-                            Text("Профиль Mac хранится в Keychain. SSH проверяется по закреплённому ключу Mac; Relay передаёт зашифрованный поток.")
-                            Text("Остановка помощника прекращает доступ по текущему маршруту, но не отзывает SSH-ключ или доверие. QR-приглашения и выделенные устройства управляются в разделе «Устройства». Полный отзыв требует удаления выделенного SSH-ключа и маршрута Relay.").foregroundStyle(.secondary)
-                            Button("Остановить удалённый доступ", role: .destructive) { helper.stop() }.disabled(!helper.running)
+                            Label(L("Keys Stay on Your Devices"), systemImage: "key.horizontal").font(.title3.bold())
+                            Text(L("Your Mac profile is stored in Keychain. SSH verifies the pinned Mac key. The relay forwards the encrypted stream."))
+                            Text(L("Stopping the helper closes this route without revoking SSH keys or trust. Manage QR invitations and paired devices in Devices. To fully revoke access, remove both the dedicated SSH key and the relay route.")).foregroundStyle(.secondary)
+                            Button(L("Stop Remote Access"), role: .destructive) { helper.stop() }.disabled(!helper.running)
                         }
                     case .diagnostics:
                         card {
-                            Text("Состояние подключения").font(.headline)
-                            Text(helper.running ? "Помощник запущен" : "Помощник остановлен")
+                            Text(L("Connection Status")).font(.headline)
+                            Text(helper.running ? L("Helper Running") : L("Helper Stopped"))
                             if let error = helper.error { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
                             Text(helper.transportLabel).font(.body.monospaced())
                             if let metrics=helper.telemetry {
-                                Text("Время работы \(metrics.uptime_seconds) с · попыток \(metrics.connection_attempts) · ошибок \(metrics.transport_errors)").font(.caption.monospaced())
-                                Text("Задачи Tokio: \(metrics.active_tokio_tasks) · Трафик SSH ↓ \(metrics.received_bytes) B / ↑ \(metrics.sent_bytes) B").font(.caption.monospaced())
-                                if let rtt=metrics.relay_rtt_us {Text("Mac → Relay WSS RTT: \(Double(rtt)/1000,specifier:"%.1f") мс").font(.caption)}
-                                if let queued=metrics.queued_send_bytes {Text("Буфер отправки: \(queued) / 65536 B").font(.caption)}
-                                if let queued=metrics.queued_receive_bytes {Text("Буфер приёма: \(queued) / 65536 B").font(.caption)}
+                                Text(L("Uptime %@ sec · Attempts %@ · Errors %@", "\(metrics.uptime_seconds)", "\(metrics.connection_attempts)", "\(metrics.transport_errors)")).font(.caption.monospaced())
+                                Text(L("Tokio tasks: %@ · SSH traffic ↓ %@ B / ↑ %@ B", "\(metrics.active_tokio_tasks)", "\(metrics.received_bytes)", "\(metrics.sent_bytes)")).font(.caption.monospaced())
+                                if let rtt=metrics.relay_rtt_us {Text(L("Mac → Relay WSS RTT: %@ ms", String(format: "%.1f", Double(rtt)/1000))).font(.caption)}
+                                if let queued=metrics.queued_send_bytes {Text(L("Send buffer: %@ / 65536 B", "\(queued)")).font(.caption)}
+                                if let queued=metrics.queued_receive_bytes {Text(L("Receive buffer: %@ / 65536 B", "\(queued)")).font(.caption)}
                             }
-                            if let date = helper.statusDate { Text("Событие: \(date.formatted(date: .omitted, time: .standard))").font(.caption) }
-                            Text("Задержка до Relay измеряется по ответу Pong. Туннель не подтверждает вход по SSH. Статус входа и терминал доступны на iPhone.").foregroundStyle(.secondary)
-                            Text("Happ и системная маршрутизация не изменяются. Новые публичные SSH/VNC-порты не создаются.").font(.caption)
+                            if let date = helper.statusDate { Text(L("Event: %@", "\(date.formatted(date: .omitted, time: .standard))")).font(.caption) }
+                            Text(L("Relay latency is measured using Pong responses. The tunnel doesn’t confirm SSH sign-in. Check sign-in status and the terminal on your iPhone.")).foregroundStyle(.secondary)
+                            Text(L("Happ and system routing remain unchanged. No new public SSH or VNC ports are opened.")).font(.caption)
                         }
                     case .settings:
                         card {
-                            Picker("Оформление", selection: $appearance) { Text("Системное").tag("system"); Text("Тёмное").tag("dark"); Text("Светлое").tag("light") }.pickerStyle(.segmented)
+                            LanguagePicker()
+                            Picker(L("Appearance (alternate)"), selection: $appearance) { Text(L("System (alternate) (alternate)")).tag("system"); Text(L("Dark (alternate)")).tag("dark"); Text(L("Light (alternate)")).tag("light") }.pickerStyle(.segmented)
                         }
                         HelperPanel(helper: helper)
                         LANHostPanel(controller:lan)
@@ -128,38 +131,38 @@ private struct HelperPanel: View {
     @State private var confirmErase = false
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            Text("Удалённый доступ").font(.title2.bold())
+            Text(L("Remote Access")).font(.title2.bold())
             HStack(spacing: 16) {
                 Image(systemName: "laptopcomputer").font(.system(size: 34, weight: .light)).foregroundStyle(Color.accentColor)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(Host.current().localizedName ?? "Этот Mac").font(.headline)
-                    Label(helper.running ? "Помощник запущен" : "Помощник остановлен", systemImage: helper.running ? "checkmark.shield" : "pause.circle")
+                    Text(Host.current().localizedName ?? L("This Mac")).font(.headline)
+                    Label(helper.running ? L("Helper Running") : L("Helper Stopped"), systemImage: helper.running ? "checkmark.shield" : "pause.circle")
                         .foregroundStyle(helper.running ? Color.green : .secondary).accessibilityIdentifier("helper.status")
                 }
             }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
                 .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 16))
             if let error = helper.error { Label(error, systemImage: "exclamationmark.circle").font(.callout).foregroundStyle(.orange).accessibilityIdentifier("helper.error") }
-            Button(helper.running ? "Остановить помощник" : "Запустить помощник") {
+            Button(helper.running ? L("Stop Helper") : L("Start Helper")) {
                 if helper.running { helper.stop() } else { helper.start() }
             }.buttonStyle(.borderedProminent).controlSize(.large).accessibilityIdentifier("helper.toggle")
-            Text("Статус входа по SSH проверяйте на iPhone.")
+            Text(L("Check SSH sign-in status on your iPhone."))
                 .font(.caption).foregroundStyle(.secondary)
             Divider()
-            Button { helper.importConfiguration() } label: { Label("Импортировать профиль Mac…", systemImage: "square.and.arrow.down") }
+            Button { helper.importConfiguration() } label: { Label(L("Import Mac Profile…"), systemImage: "square.and.arrow.down") }
                 .disabled(helper.running).accessibilityIdentifier("helper.import")
-            Toggle("Открывать при входе", isOn: Binding(get: { SMAppService.mainApp.status == .enabled }, set: { enabled in
+            Toggle(L("Open at Login"), isOn: Binding(get: { SMAppService.mainApp.status == .enabled }, set: { enabled in
                 do { if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
-                catch { helper.error = "Не удалось изменить автозапуск. Проверьте Системные настройки → Основные → Объекты входа." }
+                catch { helper.error = L("Couldn’t update login settings. Check System Settings → General → Login Items.") }
             }))
             HStack {
-                Button("Удалить профиль", role: .destructive) { confirmErase = true }
+                Button(L("Delete Profile"), role: .destructive) { confirmErase = true }
                 Spacer()
-                Button("Завершить") { helper.stop(); NSApplication.shared.terminate(nil) }
+                Button(L("End Process (alternate)")) { helper.stop(); NSApplication.shared.terminate(nil) }
             }.font(.caption)
         }.tint(Color(red: 0.40, green: 0.59, blue: 0.94))
-        .confirmationDialog("Удалить локальный профиль?", isPresented: $confirmErase) {
-            Button("Удалить и остановить помощник", role: .destructive) { helper.erase() }
-        } message: { Text("Профиль удаляется из Keychain этого Mac. Для отзыва доступа дополнительно отзовите route и SSH-ключ iPhone.") }
+        .confirmationDialog(L("Delete Local Profile?"), isPresented: $confirmErase) {
+            Button(L("Delete and Stop Helper"), role: .destructive) { helper.erase() }
+        } message: { Text(L("This removes the profile from this Mac’s Keychain. To revoke access, also revoke the relay route and the iPhone’s SSH key.")) }
     }
 }
 
@@ -173,12 +176,12 @@ final class HelperController: ObservableObject {
     private var statusTask: Task<Void, Never>?
     var transportLabel: String {
         switch transportState {
-        case "connecting": "Соединение с Relay / ожидание пары"
-        case "relay_peer_ready": "Relay связал пару устройств"
-        case "forwarding": "SSH TCP-туннель активен"
-        case "retrying": "Переподключение к Relay"
-        case "failed": "Соединение отклонено"
-        default: "Транспорт остановлен"
+        case "connecting": L("Connecting to Relay / Waiting for Peer")
+        case "relay_peer_ready": L("Relay Connected Both Devices")
+        case "forwarding": L("SSH TCP Tunnel Active")
+        case "retrying": L("Reconnecting to Relay")
+        case "failed": L("Connection Rejected")
+        default: L("Transport Stopped")
         }
     }
     private var process: Process?
@@ -256,7 +259,7 @@ final class HelperController: ObservableObject {
                 guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { throw ConfigError.invalid }
             } else if result != errSecSuccess { throw ConfigError.invalid }
             error = nil
-        } catch { self.error = "Не удалось импортировать конфигурацию помощника." }
+        } catch { self.error = L("Couldn’t import the helper configuration.") }
     }
     private var keychainQuery: [String: Any] { [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: accountName] }
     func start() {
@@ -271,7 +274,7 @@ final class HelperController: ObservableObject {
             activeRoute = route
             activeRelayOrigin=profile["relay_url"]
             if accountName == "relay" { try restorePairedDeviceRoutes(root:self) }
-            guard let executable = Bundle.main.url(forAuxiliaryExecutable: "zvyaz-mac-agent") else { self.error = "В bundle отсутствует zvyaz-mac-agent. Соберите приложение через scripts/build-macos.sh."; return }
+            guard let executable = Bundle.main.url(forAuxiliaryExecutable: "zvyaz-mac-agent") else { self.error = L("The Host helper is missing. Build with scripts/build-macos.sh."); return }
             let child = Process(); let input = Pipe(); let output = Pipe()
             child.executableURL = executable; child.arguments = ["--supervised"]
             child.standardInput = input
@@ -299,7 +302,7 @@ final class HelperController: ObservableObject {
                     self.statusReader?.readabilityHandler = nil; try? self.statusReader?.close(); self.statusReader = nil
                     self.statusTask?.cancel(); self.statusTask = nil
                     try? self.control?.close(); self.control = nil
-                    self.error = "Помощник завершился. Проверьте конфигурацию."
+                    self.error = L("The helper quit. Check your configuration.")
                 }
             }
             try child.run()
@@ -314,13 +317,13 @@ final class HelperController: ObservableObject {
                 do { try writer.write(contentsOf: payload) }
                 catch { await MainActor.run {
                     guard let self, self.generation == current else { return }
-                    self.stop(); self.error = "Не удалось передать настройки помощнику."
+                    self.stop(); self.error = L("Couldn’t send settings to the helper.")
                 } }
             }
         } catch ConfigError.keychain(let status) {
             stop()
-            self.error = status == errSecItemNotFound ? "Сохранённый профиль Keychain не найден. Существующий профиль не удалялся." : "Keychain не разрешил прочитать сохранённый профиль (код \(status)). После обновления подписи может потребоваться подтверждение в системном окне. Профиль не удалялся."
-        } catch { stop(); self.error = "Помощник не запущен. Проверьте импортированные настройки и сборку." }
+            self.error = status == errSecItemNotFound ? L("Saved Keychain profile not found. No profile was deleted.") : L("Keychain denied access to the saved profile (code %@). After a signing change, you may need to approve access in the system dialog. The profile wasn’t deleted.", "\(status)")
+        } catch { stop(); self.error = L("Couldn’t start the helper. Check the imported settings and build.") }
     }
     func stop() {
         if accountName == "relay" { NotificationCenter.default.post(name:.oriumLANPermissionChanged,object:nil) }
@@ -335,7 +338,7 @@ final class HelperController: ObservableObject {
         stop()
         let result = SecItemDelete(keychainQuery as CFDictionary)
         guard result == errSecSuccess || result == errSecItemNotFound else {
-            error = "Не удалось удалить настройки из Keychain."
+            error = L("Couldn’t remove settings from Keychain.")
             return false
         }
         return true

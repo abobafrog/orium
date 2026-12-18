@@ -6,12 +6,12 @@ struct FleetOverviewView:View {
     private var records:[DeviceRecord] {hub.registry.devices.filter{query.isEmpty || ($0.name+" "+$0.group).localizedCaseInsensitiveContains(query)}}
     var body:some View {
         ZPage {
-            Text("Все устройства").font(.headline)
-            HStack{summary("На связи",hub.onlineIDs.count,.green);Spacer();summary("В списке",hub.registry.devices.count,ZColor.accent)}.modifier(ZPanel())
+            Text(L("All Devices")).font(.headline)
+            HStack{summary(L("Online"),hub.onlineIDs.count,.green);Spacer();summary(L("Listed"),hub.registry.devices.count,ZColor.accent)}.modifier(ZPanel())
             ForEach(records){record in FleetDeviceCard(record:record,model:hub.model(for:record),onOpen:{hub.select(record.id)},onToggle:{hub.toggle(record)})}
-            if records.isEmpty {ZEmpty(symbol:"magnifyingglass",title:"Нет совпадений",detail:"Попробуйте имя компьютера или группу.")}
+            if records.isEmpty {ZEmpty(symbol:"magnifyingglass",title:L("No Matches"),detail:L("Try a computer name or group."))}
             if let error=hub.error {ZFailure(message:error)}
-        }.searchable(text:$query,prompt:"Имя или группа").navigationTitle("Обзор устройств").navigationBarTitleDisplayMode(.inline)
+        }.searchable(text:$query,prompt:L("Name or group")).navigationTitle(L("Device Overview")).navigationBarTitleDisplayMode(.inline)
     }
     private func summary(_ name:String,_ count:Int,_ color:Color)->some View {VStack(alignment:.leading,spacing:6){Text(name).font(.caption).foregroundStyle(ZColor.muted);Text(String(count)).font(.largeTitle.weight(.semibold).monospacedDigit()).foregroundStyle(color)}}
 }
@@ -27,14 +27,14 @@ private struct FleetDeviceCard:View {
     private var available:UInt64? {model.hostPlatform == .linux ? model.linuxSamples.last?.memory_available:model.systemSamples.last?.memory?.available_estimate_bytes}
     var body:some View {
         VStack(alignment:.leading,spacing:17) {
-            HStack(spacing:12){Image(systemName:model.hostPlatform.symbol).font(.title2).foregroundStyle(ZColor.accent);VStack(alignment:.leading,spacing:4){Text(record.name).font(.headline);Text(model.hostSystemName+(record.group.isEmpty ? "":" · "+record.group)).font(.caption).foregroundStyle(ZColor.muted)};Spacer();Circle().fill(model.connected ? Color.green:Color.secondary).frame(width:7,height:7)}
+            HStack(spacing:12){Image(systemName:model.hostPlatform.symbol).font(.title2).foregroundStyle(ZColor.accent);VStack(alignment:.leading,spacing:4){Text(record.localizedName).font(.headline);Text(model.hostSystemName+(record.group.isEmpty ? "":" · "+record.group)).font(.caption).foregroundStyle(ZColor.muted)};Spacer();Circle().fill(model.connected ? Color.green:Color.secondary).frame(width:7,height:7)}
             Text(model.statusLabel).font(.caption).foregroundStyle(model.connected ? ZColor.success:ZColor.muted)
-            HStack(alignment:.top,spacing:18){metric("CPU",cpu.map{String(format:"%.1f%%",$0)} ?? "—");Spacer();metric(model.hostPlatform == .linux ? "Доступно RAM":"Доступно RAM ≈",available.map{ByteCountFormatter.string(fromByteCount:Int64(clamping:$0),countStyle:.binary)} ?? "—")}.opacity(fresh ? 1:0.5)
+            HStack(alignment:.top,spacing:18){metric("CPU",cpu.map{String(format:"%.1f%%",$0)} ?? "—");Spacer();metric(model.hostPlatform == .linux ? L("Available RAM"):L("Available RAM ≈"),available.map{ByteCountFormatter.string(fromByteCount:Int64(clamping:$0),countStyle:.binary)} ?? "—")}.opacity(fresh ? 1:0.5)
             if let cpu {ProgressView(value:max(0,min(cpu,100)),total:100).tint(ZColor.accent).opacity(fresh ? 1:0.35)}
-            if let date {Text("\(fresh ? "Замер":"Сохранённый замер"): \(date.formatted(date:.omitted,time:.standard))").font(.caption2).foregroundStyle(ZColor.muted)}else{Text("Нет системного замера. Подключитесь и обновите показатели.").font(.caption2).foregroundStyle(ZColor.muted)}
-            HStack{Label("\(model.terminals.filter{$0.state=="connected"}.count)",systemImage:"terminal");Label("\(model.tunnels.count)",systemImage:"link");Spacer();if let rtt=model.connectionObservation?.ssh_rtt_us {Text(String(format:"SSH %.0f мс",Double(rtt)/1000))}}.font(.caption2.monospaced()).foregroundStyle(ZColor.muted)
-            HStack {Button("Открыть",action:onOpen).buttonStyle(.bordered);Spacer();Button(model.connectionRequested ? "Отключить":"Подключиться",action:onToggle).buttonStyle(.bordered)}
-            if model.hostPlatform == .linux {Button(model.linuxMetricsBusy ? "Получение…":"Обновить показатели Linux"){model.refreshLinuxMetrics()}.font(.caption).disabled(!model.connected || model.linuxMetricsBusy)}
+            if let date {Text("\(fresh ? L("Sample"):L("Saved Sample")): \(date.formatted(date:.omitted,time:.standard))").font(.caption2).foregroundStyle(ZColor.muted)}else{Text(L("No system data. Connect and refresh the metrics.")).font(.caption2).foregroundStyle(ZColor.muted)}
+            HStack{Label("\(model.terminals.filter{$0.state=="connected"}.count)",systemImage:"terminal");Label("\(model.tunnels.count)",systemImage:"link");Spacer();if let rtt=model.connectionObservation?.ssh_rtt_us {Text(String(format:L("SSH %.0f ms"),Double(rtt)/1000))}}.font(.caption2.monospaced()).foregroundStyle(ZColor.muted)
+            HStack {Button(L("Open"),action:onOpen).buttonStyle(.bordered);Spacer();Button(model.connectionRequested ? L("Disconnect"):L("Connect"),action:onToggle).buttonStyle(.bordered)}
+            if model.hostPlatform == .linux {Button(model.linuxMetricsBusy ? L("Receiving…"):L("Refresh Linux Metrics")){model.refreshLinuxMetrics()}.font(.caption).disabled(!model.connected || model.linuxMetricsBusy)}
             if let error=model.error {Text(error).font(.caption).foregroundStyle(.orange)}
         }.modifier(ZPanel())
         .onAppear{observe(phase == .active)}
