@@ -33,9 +33,20 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Fixed client command failed under cmd.exe' }
     $sample=$raw | ConvertFrom-Json
     if ($sample.version -ne 1 -or $sample.memory_total -le 0) { throw 'Fixed command did not return real metrics' }
-    for ($i=0;$i -lt 65;$i++) { New-Item -ItemType Directory -Path (Join-Path $temporary "ORIUM/versions/fixture-$i") | Out-Null }
+    $versions=Join-Path $temporary 'ORIUM/versions'
+    $installed=@(Get-ChildItem -LiteralPath $versions -Directory).Count
+    if ($installed -lt 1 -or $installed -gt 64) { throw 'Unexpected installed version count' }
+    for ($i=$installed;$i -lt 64;$i++) { New-Item -ItemType Directory -Path (Join-Path $versions "fixture-$i") | Out-Null }
+    $overflow=New-Item -ItemType Directory -Path (Join-Path $versions 'fixture-overflow')
     & cmd.exe /d /s /c $command | Out-Null
-    if ($LASTEXITCODE -eq 0) { throw 'Version-directory bound was not enforced' }
+    if ($LASTEXITCODE -ne 1) { throw "Expected exit 1 at 65 directories, got $LASTEXITCODE" }
+    # GitHub Actions propagates the last native exit code. Verify recovery at
+    # the supported limit so the step ends with a real successful snapshot.
+    Remove-Item -LiteralPath $overflow.FullName
+    $raw=(& cmd.exe /d /s /c $command | Out-String)
+    if ($LASTEXITCODE -ne 0) { throw 'Fixed command failed at 64 directories' }
+    $sample=$raw | ConvertFrom-Json
+    if ($sample.version -ne 1 -or $sample.memory_total -le 0) { throw 'Invalid snapshot at 64 directories' }
     Write-Output 'Fixed pinned-SSH command payload: isolated installation, real snapshot and directory bound passed.'
 } finally {
     $env:LOCALAPPDATA=$original
