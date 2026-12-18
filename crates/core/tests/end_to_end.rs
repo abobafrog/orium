@@ -25,6 +25,8 @@ struct SshFixture {
     report_resize: bool,
     screen_started: Arc<std::sync::atomic::AtomicUsize>,
     screen_closed: Arc<std::sync::atomic::AtomicUsize>,
+    clipboard: Vec<u8>,
+    writing: Option<ChannelId>,
     held_screens: std::collections::HashSet<ChannelId>,
 }
 impl server::Handler for SshFixture {
@@ -81,6 +83,22 @@ impl server::Handler for SshFixture {
         command: &[u8],
         session: &mut server::Session,
     ) -> Result<()> {
+        if command == b"LC_ALL=en_US.UTF-8 /usr/bin/pbcopy" {
+            self.writing = Some(id);
+            self.clipboard.clear();
+            session.channel_success(id)?;
+            return Ok(());
+        }
+        if command == b"LC_ALL=en_US.UTF-8 /usr/bin/pbpaste -Prefer txt" {
+            session.channel_success(id)?;
+            if !self.clipboard.is_empty() {
+                session.data(id, self.clipboard.clone())?;
+            }
+            session.exit_status_request(id, 0)?;
+            session.eof(id)?;
+            session.close(id)?;
+            return Ok(());
+        }
         if command == br#"exec "$HOME/Library/Application Support/ORIUM/bin/orium-screen" capture"# {
             let index = self
                 .screen_started
@@ -97,6 +115,14 @@ impl server::Handler for SshFixture {
             } else {
                 self.held_screens.insert(id);
             }
+            return Ok(());
+        }
+        if command == b"LC_ALL=C /usr/bin/uptime && LC_ALL=C /usr/bin/top -l 2 -s 1 -n 0" {
+            session.channel_success(id)?;
+            session.data(id, b"sample".to_vec())?;
+            session.exit_status_request(id, 0)?;
+            session.eof(id)?;
+            session.close(id)?;
             return Ok(());
         }
         // Protocol fixture only. Real tmux process persistence is covered by
@@ -135,7 +161,20 @@ impl server::Handler for SshFixture {
         bytes: &[u8],
         session: &mut server::Session,
     ) -> Result<()> {
+        if self.writing == Some(id) {
+            self.clipboard.extend_from_slice(bytes);
+            return Ok(());
+        }
         session.data(id, bytes.to_vec())?;
+        Ok(())
+    }
+    async fn channel_eof(&mut self, id: ChannelId, session: &mut server::Session) -> Result<()> {
+        if self.writing == Some(id) {
+            self.writing = None;
+            session.exit_status_request(id, 0)?;
+            session.eof(id)?;
+            session.close(id)?;
+        }
         Ok(())
     }
     async fn channel_open_direct_tcpip(
@@ -220,6 +259,8 @@ impl Rig {
             report_resize,
             screen_started: screen_started.clone(),
             screen_closed: screen_closed.clone(),
+            clipboard: vec![],
+            writing: None,
             held_screens: Default::default(),
         };
         let ssh_config = Arc::new(server::Config {
@@ -1022,6 +1063,134 @@ async fn opted_in_lan_auth_rejection_never_uses_relay() -> Result<()> {
             "SSH auth rejection was replaced with a Relay network attempt"
         );
         Ok(())
+    })
+    .await?
+}
+
+#[tokio::test]
+async fn peer_closed_snapshots_do_not_reconnect_terminal() -> Result<()> {
+    use tokio::sync::{mpsc, watch};
+    use zvyaz_core::workspace::{self, Command, Event, Request, TerminalSpec};
+    tokio::time::timeout(Duration::from_secs(20), async {
+        let rig = Rig::start().await?;
+        let request = Request {
+            version: 1,
+            config: rig.config.clone(),
+            terminals: vec![TerminalSpec {
+                id: 0,
+                name: "zvyaz_test".into(),
+                cols: 80,
+                rows: 24,
+            }],
+        };
+        let (tx, rx) = mpsc::channel(8);
+        let (events, mut out) = mpsc::channel(16);
+        let (_path, network) = watch::channel(true);
+        let stop = CancellationToken::new();
+        let task = tokio::spawn(workspace::run(request, rx, events, stop.clone(), network));
+        loop {
+            if let Event::TerminalState { value, .. } = next_workspace_event(&mut out).await
+                && value == "connected"
+            {
+                break;
+            }
+        }
+        for _ in 0..24 {
+            tx.send(Command::Monitor).await?;
+            loop {
+                match next_workspace_event(&mut out).await {
+                    Event::Monitor { text } => {
+                        assert_eq!(text, "sample");
+                        break;
+                    }
+                    Event::State { .. } | Event::TerminalState { .. } | Event::Error { .. } => {
+                        panic!("unexpected reconnect")
+                    }
+                    _ => {}
+                }
+            }
+        }
+        stop.cancel();
+        task.await?;
+        anyhow::Ok(())
+    })
+    .await?
+}
+
+#[tokio::test]
+async fn clipboard_is_literal_text_and_never_terminal_input() -> Result<()> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use tokio::sync::{mpsc, watch};
+    use zvyaz_core::workspace::{self, Command, Event, Request, TerminalSpec};
+    tokio::time::timeout(Duration::from_secs(15), async {
+        let rig = Rig::start().await?;
+        let request = Request {
+            version: 1,
+            config: rig.config.clone(),
+            terminals: vec![TerminalSpec {
+                id: 0,
+                name: "zvyaz_test".into(),
+                cols: 80,
+                rows: 24,
+            }],
+        };
+        let (tx, rx) = mpsc::channel(8);
+        let (events, mut out) = mpsc::channel(16);
+        let (_path, network) = watch::channel(true);
+        let stop = CancellationToken::new();
+        let task = tokio::spawn(workspace::run(request, rx, events, stop.clone(), network));
+        loop {
+            if let Event::TerminalState { value, .. } = next_workspace_event(&mut out).await
+                && value == "connected"
+            {
+                break;
+            }
+        }
+        let text = STANDARD.encode("Сообщение 🧩\n$(echo hello) ' \"\n");
+        for id in 0..21 {
+            let (command, expected) = match id {
+                0 => (Command::ClipboardGet { request_id: id }, "empty"),
+                1 => (
+                    Command::ClipboardPut {
+                        request_id: id,
+                        data: STANDARD.encode(vec![65; 16385]),
+                    },
+                    "failed",
+                ),
+                n if n % 2 == 0 => (
+                    Command::ClipboardPut {
+                        request_id: id,
+                        data: text.clone(),
+                    },
+                    "sent",
+                ),
+                _ => (Command::ClipboardGet { request_id: id }, "received"),
+            };
+            tx.send(command).await?;
+            loop {
+                let event = next_workspace_event(&mut out).await;
+                match &event {
+                    Event::Clipboard {
+                        request_id, value, ..
+                    } => {
+                        assert_eq!(*request_id, id);
+                        assert_eq!(*value, expected);
+                        if expected == "received" {
+                            assert_eq!(serde_json::to_value(&event)?["data"], text);
+                            assert!(!format!("{event:?}").contains(&text));
+                        }
+                        break;
+                    }
+                    Event::State { .. } | Event::TerminalOutput { .. } | Event::Error { .. } => {
+                        panic!("unexpected terminal activity")
+                    }
+                    _ => {}
+                }
+            }
+        }
+        stop.cancel();
+        task.await?;
+        anyhow::Ok(())
     })
     .await?
 }

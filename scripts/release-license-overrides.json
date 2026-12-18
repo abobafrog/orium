@@ -68,5 +68,20 @@
         "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
       }
     ]
+  },
+  "gloo-timers@0.4.1": {
+    "revision": "74e5ff6cb542a1d63200d8dea77c88926b203eb7",
+    "files": [
+      {
+        "file": "docs/third-party/gloo-timers-0.4.1/LICENSE-APACHE",
+        "source": "https://raw.githubusercontent.com/rustwasm/gloo/74e5ff6cb542a1d63200d8dea77c88926b203eb7/LICENSE-APACHE",
+        "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+      },
+      {
+        "file": "docs/third-party/gloo-timers-0.4.1/LICENSE-MIT",
+        "source": "https://raw.githubusercontent.com/rustwasm/gloo/74e5ff6cb542a1d63200d8dea77c88926b203eb7/LICENSE-MIT",
+        "sha256": "5a6f5443ea473f130adbdcf84254761d1292bc79759b5253915d4b5e7afbef66"
+      }
+    ]
   }
 }

@@ -10,11 +10,10 @@ struct GitView:View {
     @Environment(\.scenePhase) private var phase
     var body:some View {
         ZPage {
-            ZHero(eyebrow:"GIT CENTER",title:"Репозиторий",detail:model.displayName+" · ветка, файлы и история",symbol:"point.3.connected.trianglepath.dotted",color:.orange)
             if model.hasPosixTools {
                 VStack(alignment:.leading,spacing:12) {
                     TextField("Абсолютный путь к репозиторию",text:$path).textInputAutocapitalization(.never).autocorrectionDisabled().font(.caption.monospaced()).textFieldStyle(.roundedBorder).accessibilityIdentifier("git.path").disabled(model.gitBusy)
-                    Text("Выберите доверенный репозиторий этого компьютера. Путь сохраняется в Keychain отдельно для устройства и SSH-ключа компьютера.").font(.caption).foregroundStyle(ZColor.muted)
+                    Text("Выберите доверенный репозиторий.").font(.caption).foregroundStyle(ZColor.muted)
                     if !path.isEmpty {Button("Очистить сохранённый путь"){model.forgetGitPath();path=""}.font(.caption)}
                     Picker("Раздел Git",selection:$tab){Text("Файлы").tag("status");Text("Коммиты").tag("history")}.pickerStyle(.segmented).disabled(model.gitBusy)
                     HStack {Button{model.inspectGit(path:path,kind:tab)}label:{Label(model.gitBusy ? "Получение…":"Обновить",systemImage:"arrow.clockwise")}.buttonStyle(.borderedProminent).disabled(!model.connected || model.gitBusy || path.isEmpty).accessibilityIdentifier("git.refresh");if model.gitBusy {Button("Отмена"){model.cancelGit()}}}
@@ -34,8 +33,7 @@ struct GitView:View {
                     }
                 }else if tab=="history",let report=model.gitHistory {
                     ForEach(report.commits ?? []){commit in VStack(alignment:.leading,spacing:10){HStack{Text(String(commit.hash.prefix(8))).font(.caption.monospaced()).foregroundStyle(.orange);Spacer();Text(Date(timeIntervalSince1970:Double(commit.timestamp)),format:.dateTime.day().month().year()).font(.caption2).foregroundStyle(ZColor.muted)};Text(commit.subject).font(.subheadline.weight(.medium)).textSelection(.enabled);Button("Копировать hash"){copy(commit.hash)}.font(.caption)}.modifier(ZPanel())}
-                }else {ZEmpty(symbol:"arrow.triangle.branch",title:"Откройте репозиторий",detail:"Укажите путь и нажмите «Обновить». Запросы выполняются только по вашему действию внутри существующего SSH.")}
-                Text("Только чтение. Индекс не обновляется, hooks, pager, внешние diff/textconv и автоматическая догрузка объектов отключены. Commit, pull, push, reset и удаление веток здесь не выполняются.").font(.caption).foregroundStyle(ZColor.muted)
+                }else {ZEmpty(symbol:"arrow.triangle.branch",title:"Откройте репозиторий",detail:"Укажите путь и нажмите «Обновить».")}
             }else {UnavailableHostTool(model:model,title:"Git Center")}
         }.navigationTitle("Git").navigationBarTitleDisplayMode(.inline)
         .onAppear{path=model.savedGitPath()}

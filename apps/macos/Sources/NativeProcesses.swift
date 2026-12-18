@@ -80,7 +80,6 @@ struct NativeProcessesPanel: View {
                 }
                 if rows.isEmpty {Text("Совпадений нет").foregroundStyle(.secondary)}
             }
-            Text("Публичный libproc, только ваш аккаунт. Новый список: страницы по 50 PID; сортировка и поиск внутри страницы, состав процессов меняется между запросами. Старый снимок: top80. CPU: 100% = одно полностью занятое ядро; RSS не равен Physical Footprint. PID и время рождения различают повторное использование PID. Аргументы и environment не собираются. Снимок хранится только в памяти.").font(.caption).foregroundStyle(.secondary)
         }
     }
 }
@@ -146,7 +145,7 @@ struct MemoryRecoveryPanel: View {
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            Text("RSS — резидентная память процесса: общие страницы могут учитываться несколько раз. Освобождённый объём не гарантируется. macOS сама управляет кэшами и сжатием памяти.").font(.caption2).foregroundStyle(.secondary)
+            Text("Объём освобождённой памяти зависит от системы.").font(.caption2).foregroundStyle(.secondary)
         }.padding(20)
         .confirmationDialog("Завершить \(selected?.name ?? "процесс")? Несохранённые данные могут быть потеряны.", isPresented: $confirm, titleVisibility: .visible) {
             Button("Завершить процесс", role: .destructive) {

@@ -491,7 +491,25 @@ where
                         sink.send(Message::Binary(buffer[..n].to_vec().into())).await?;
                         observation.sent.fetch_add(n as u64,Ordering::Relaxed);
                     }
-                    _ = ticks.tick() => { ping_sequence=ping_sequence.wrapping_add(1);let payload=ping_sequence.to_be_bytes().to_vec();*pending.lock().unwrap()=Some((payload.clone(),Instant::now()));sink.send(Message::Ping(payload.into())).await?; }
+                    _ = ticks.tick() => {
+                        let payload = {
+                            let mut pending = pending.lock().unwrap();
+                            // Keep one outstanding probe until its matching pong.
+                            // Replacing it every interval rejects healthy delayed
+                            // replies and falsely trips the independent watchdog.
+                            if pending.is_some() {
+                                None
+                            } else {
+                                ping_sequence = ping_sequence.wrapping_add(1);
+                                let payload = ping_sequence.to_be_bytes().to_vec();
+                                *pending = Some((payload.clone(), Instant::now()));
+                                Some(payload)
+                            }
+                        };
+                        if let Some(payload) = payload {
+                            sink.send(Message::Ping(payload.into())).await?;
+                        }
+                    }
                 }
             }
             anyhow::Ok(())
@@ -539,8 +557,24 @@ where
             loop {
                 let deadline = *pong_rx.borrow_and_update() + heartbeat.timeout;
                 tokio::select! {
-                    _ = tokio::time::sleep_until(deadline) => return failure(Stage::Stream, FailureKind::Timeout),
+                    biased;
                     result = pong_rx.changed() => { if result.is_err() { return failure(Stage::Stream, FailureKind::Closed); } }
+                    _ = tokio::time::sleep_until(deadline) => {
+                        // After OS suspension the timer can fire before the
+                        // overdue upload tick and socket reader have run. Only
+                        // allow a catch-up probe if none was outstanding at
+                        // the deadline. A genuinely unanswered ping still fails
+                        // at its original deadline. Never reset on wake alone.
+                        let overdue = pending.lock().unwrap().as_ref()
+                            .is_some_and(|(_,sent)| *sent < deadline);
+                        if !overdue {
+                            let budget = heartbeat.interval.min(Duration::from_secs(2));
+                            if let Ok(Ok(())) = tokio::time::timeout(budget,pong_rx.changed()).await {
+                                continue;
+                            }
+                        }
+                        return failure(Stage::Stream, FailureKind::Timeout);
+                    }
                 }
             }
         };
@@ -711,6 +745,41 @@ mod tests {
         Ok(Arc::new(client))
     }
     #[tokio::test]
+    #[ignore = "real-time heartbeat and load check"]
+    async fn lan_and_wss_idle_then_load() -> Result<()> {
+        let listener = TcpListener::bind("127.0.0.1:0").await?;
+        let addr = listener.local_addr()?;
+        let lan = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let (mut rx, mut tx) = socket.split();
+            let _ = tokio::io::copy(&mut rx, &mut tx).await;
+        });
+        let (credentials, cert, tls) = tls_fixture("127.0.0.1").await?;
+        let direct = connect_direct(addr).await?;
+        let relay = connect_inner(&credentials, Role::Phone, test_trust(cert)?).await?;
+        async fn check(mut connection: Connection) -> Result<()> {
+            tokio::time::sleep(Duration::from_secs(32)).await;
+            let mut received = [0; 16384];
+            for index in 0..512 {
+                let payload = [index as u8; 16384];
+                connection.stream.write_all(&payload).await?;
+                connection.stream.read_exact(&mut received).await?;
+                assert_eq!(received, payload);
+                tokio::time::sleep(Duration::from_millis(22)).await;
+            }
+            assert!(connection.failure().is_none());
+            Ok(())
+        }
+        tokio::time::timeout(Duration::from_secs(75), async {
+            tokio::try_join!(check(direct), check(relay))
+        })
+        .await??;
+        lan.abort();
+        tls.abort();
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn wss_validates_certificate_and_transfers_bytes() -> Result<()> {
         let (credentials, cert, task) = tls_fixture("127.0.0.1").await?;
         let mut connection = connect_inner(&credentials, Role::Phone, test_trust(cert)?).await?;
@@ -787,6 +856,123 @@ mod tests {
                 .await??
                 .is_err()
         );
+        assert_eq!(
+            connection.failure(),
+            Some(failure(Stage::Stream, FailureKind::Timeout))
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn delayed_pongs_beyond_ping_interval_keep_live_route_open() -> Result<()> {
+        let (client, mut server) = raw_pair().await;
+        let peer = tokio::spawn(async move {
+            while let Some(Ok(message)) = server.next().await {
+                let reply = match message {
+                    Message::Ping(p) => {
+                        // A healthy route may take longer than one ping interval.
+                        tokio::time::sleep(Duration::from_millis(70)).await;
+                        Message::Pong(p)
+                    }
+                    Message::Binary(b) => Message::Binary(b),
+                    _ => continue,
+                };
+                if server.send(reply).await.is_err() {
+                    break;
+                }
+            }
+        });
+        let mut connection = bridge(
+            client,
+            Heartbeat {
+                interval: Duration::from_millis(20),
+                timeout: Duration::from_millis(300),
+            },
+        );
+        tokio::time::sleep(Duration::from_millis(700)).await;
+        assert_eq!(
+            connection.failure(),
+            None,
+            "healthy delayed pongs were lost"
+        );
+        assert!(connection.metrics().relay_rtt_us.is_some());
+        connection.stream.write_all(b"alive").await?;
+        let mut bytes = [0; 5];
+        tokio::time::timeout(
+            Duration::from_secs(1),
+            connection.stream.read_exact(&mut bytes),
+        )
+        .await??;
+        assert_eq!(&bytes, b"alive");
+        drop(connection);
+        tokio::time::timeout(Duration::from_secs(1), peer).await??;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn unmatched_pongs_do_not_keep_route_alive() -> Result<()> {
+        let (client, mut server) = raw_pair().await;
+        let peer = tokio::spawn(async move {
+            // Unsolicited pongs cannot satisfy the outstanding probe.
+            loop {
+                if server
+                    .send(Message::Pong(b"wrong probe".to_vec().into()))
+                    .await
+                    .is_err()
+                {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        });
+        let mut connection = bridge(
+            client,
+            Heartbeat {
+                interval: Duration::from_millis(20),
+                timeout: Duration::from_millis(200),
+            },
+        );
+        assert_eq!(
+            tokio::time::timeout(Duration::from_secs(2), connection.stream.read(&mut [0; 1]))
+                .await??,
+            0
+        );
+        assert_eq!(
+            connection.failure(),
+            Some(failure(Stage::Stream, FailureKind::Timeout))
+        );
+        assert_eq!(connection.metrics().relay_rtt_us, None);
+        drop(connection);
+        tokio::time::timeout(Duration::from_secs(1), peer).await??;
+        Ok(())
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn scheduler_resume_checks_live_peer_once_then_times_out_silence() -> Result<()> {
+        let (client, mut server) = raw_pair().await;
+        let heartbeat = Heartbeat {
+            interval: Duration::from_millis(80),
+            timeout: Duration::from_millis(240),
+        };
+        let mut connection = bridge(client, heartbeat);
+        // No real interface changes: suspend the entire fixture executor
+        // after a verified response, before the next probe is due.
+        for _ in 0..2 {
+            let Some(Ok(Message::Ping(payload))) =
+                tokio::time::timeout(Duration::from_secs(1), server.next()).await?
+            else {
+                bail!("missing probe");
+            };
+            server.send(Message::Pong(payload)).await?;
+            tokio::time::sleep(Duration::from_millis(15)).await;
+            assert_eq!(connection.failure(), None);
+            std::thread::sleep(Duration::from_millis(330));
+        }
+        // The second wakeup gets no matching reply.
+        let mut byte = [0];
+        let count =
+            tokio::time::timeout(heartbeat.timeout, connection.stream.read(&mut byte)).await??;
+        assert_eq!(count, 0);
         assert_eq!(
             connection.failure(),
             Some(failure(Stage::Stream, FailureKind::Timeout))

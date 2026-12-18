@@ -6,9 +6,8 @@ struct FleetOverviewView:View {
     private var records:[DeviceRecord] {hub.registry.devices.filter{query.isEmpty || ($0.name+" "+$0.group).localizedCaseInsensitiveContains(query)}}
     var body:some View {
         ZPage {
-            ZHero(eyebrow:"FLEET MONITOR",title:"Все устройства",detail:"Ваш Mac и серверы в одном пространстве.",symbol:"rectangle.3.group",color:.cyan)
+            Text("Все устройства").font(.headline)
             HStack{summary("На связи",hub.onlineIDs.count,.green);Spacer();summary("В списке",hub.registry.devices.count,ZColor.accent)}.modifier(ZPanel())
-            Text("Показатели поступают от каждого компьютера отдельно. Открытие обзора не подключает устройства автоматически.").font(.caption).foregroundStyle(ZColor.muted)
             ForEach(records){record in FleetDeviceCard(record:record,model:hub.model(for:record),onOpen:{hub.select(record.id)},onToggle:{hub.toggle(record)})}
             if records.isEmpty {ZEmpty(symbol:"magnifyingglass",title:"Нет совпадений",detail:"Попробуйте имя компьютера или группу.")}
             if let error=hub.error {ZFailure(message:error)}
@@ -28,10 +27,10 @@ private struct FleetDeviceCard:View {
     private var available:UInt64? {model.hostPlatform == .linux ? model.linuxSamples.last?.memory_available:model.systemSamples.last?.memory?.available_estimate_bytes}
     var body:some View {
         VStack(alignment:.leading,spacing:17) {
-            HStack(spacing:12){Image(systemName:model.hostPlatform.symbol).font(.title2).foregroundStyle(.cyan);VStack(alignment:.leading,spacing:4){Text(record.name).font(.headline);Text(model.hostSystemName+(record.group.isEmpty ? "":" · "+record.group)).font(.caption).foregroundStyle(ZColor.muted)};Spacer();Circle().fill(model.connected ? Color.green:Color.secondary).frame(width:7,height:7)}
+            HStack(spacing:12){Image(systemName:model.hostPlatform.symbol).font(.title2).foregroundStyle(ZColor.accent);VStack(alignment:.leading,spacing:4){Text(record.name).font(.headline);Text(model.hostSystemName+(record.group.isEmpty ? "":" · "+record.group)).font(.caption).foregroundStyle(ZColor.muted)};Spacer();Circle().fill(model.connected ? Color.green:Color.secondary).frame(width:7,height:7)}
             Text(model.statusLabel).font(.caption).foregroundStyle(model.connected ? ZColor.success:ZColor.muted)
             HStack(alignment:.top,spacing:18){metric("CPU",cpu.map{String(format:"%.1f%%",$0)} ?? "—");Spacer();metric(model.hostPlatform == .linux ? "Доступно RAM":"Доступно RAM ≈",available.map{ByteCountFormatter.string(fromByteCount:Int64(clamping:$0),countStyle:.binary)} ?? "—")}.opacity(fresh ? 1:0.5)
-            if let cpu {ProgressView(value:max(0,min(cpu,100)),total:100).tint(.cyan).opacity(fresh ? 1:0.35)}
+            if let cpu {ProgressView(value:max(0,min(cpu,100)),total:100).tint(ZColor.accent).opacity(fresh ? 1:0.35)}
             if let date {Text("\(fresh ? "Замер":"Сохранённый замер"): \(date.formatted(date:.omitted,time:.standard))").font(.caption2).foregroundStyle(ZColor.muted)}else{Text("Нет системного замера. Подключитесь и обновите показатели.").font(.caption2).foregroundStyle(ZColor.muted)}
             HStack{Label("\(model.terminals.filter{$0.state=="connected"}.count)",systemImage:"terminal");Label("\(model.tunnels.count)",systemImage:"link");Spacer();if let rtt=model.connectionObservation?.ssh_rtt_us {Text(String(format:"SSH %.0f мс",Double(rtt)/1000))}}.font(.caption2.monospaced()).foregroundStyle(ZColor.muted)
             HStack {Button("Открыть",action:onOpen).buttonStyle(.bordered);Spacer();Button(model.connectionRequested ? "Отключить":"Подключиться",action:onToggle).buttonStyle(.bordered)}
@@ -40,7 +39,7 @@ private struct FleetDeviceCard:View {
         }.modifier(ZPanel())
         .onAppear{observe(phase == .active)}
         .onDisappear{model.observeFleet(false)}
-        .onChange(of:phase){_,value in observe(value == .active)}
+        .onChange(of:phase){_,value in if value == .active { observe(true) }}
         .onChange(of:model.connected){_,connected in if connected,phase == .active,model.hostPlatform == .linux {model.refreshLinuxMetrics()}}
     }
     private func observe(_ enabled:Bool){model.observeFleet(enabled);if enabled,model.hostPlatform == .linux {model.refreshLinuxMetrics()}}

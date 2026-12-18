@@ -13,6 +13,14 @@ async fn main() -> Result<()> {
             args[0] == "setup-ssh-install",
         );
     }
+    #[cfg(windows)]
+    if args == ["monitor-snapshot"] {
+        println!(
+            "{}",
+            serde_json::to_string(&orium_monitor::windows::collect()?)?
+        );
+        return Ok(());
+    }
     if args == ["gui"] {
         return zvyaz_mac_agent::windows_gui::run();
     }
@@ -28,9 +36,18 @@ async fn main() -> Result<()> {
         return Ok(());
     }
     if args == ["information"] {
+        let capabilities = if cfg!(windows) {
+            vec![
+                "transport.relay.v1",
+                "transport.lan.ssh.v1",
+                "monitor.windows.snapshot.v1",
+            ]
+        } else {
+            vec!["transport.relay.v1", "transport.lan.ssh.v1"]
+        };
         println!(
             "{}",
-            serde_json::json!({"version":1,"operating_system":std::env::consts::OS,"binary_architecture":std::env::consts::ARCH,"host_version":env!("CARGO_PKG_VERSION"),"build_id":zvyaz_mac_agent::windows_install::installation_version(),"capabilities":["transport.relay.v1","transport.lan.ssh.v1"]})
+            serde_json::json!({"version":1,"operating_system":std::env::consts::OS,"binary_architecture":std::env::consts::ARCH,"host_version":env!("CARGO_PKG_VERSION"),"build_id":zvyaz_mac_agent::windows_install::installation_version(),"capabilities":capabilities})
         );
         return Ok(());
     }

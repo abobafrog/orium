@@ -9,6 +9,11 @@ from pathlib import Path
 MAX_DEVICES=3
 MAX_FRAME=4096
 
+def require(condition, message="Administrative safety check failed"):
+    if not condition:
+        raise ValueError(message)
+
+
 def identifier(value):return isinstance(value,str) and re.fullmatch('[a-f0-9]{32}',value) is not None
 
 def request(value):
@@ -42,7 +47,7 @@ def validate_route(value,ttl,now):
  if value['mac_token']==value['phone_token'] or type(value.get('expires_at'))is not int or not now<value['expires_at']<=now+ttl:raise ValueError('expiry')
 
 def save(path,value):
- data=json.dumps(value,separators=(',',':')).encode();assert len(data)<=16384
+ data=json.dumps(value,separators=(',',':')).encode();require(len(data)<=16384)
  temporary=path.parent/('.state-'+uuid.uuid4().hex)
  fd=os.open(temporary,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
  try:

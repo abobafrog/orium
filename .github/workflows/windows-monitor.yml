@@ -1,0 +1,39 @@
+name: Native Windows monitor
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'crates/monitor/**'
+      - 'crates/mac-agent/**'
+      - 'scripts/tests/Test-NativeWindowsMonitor.ps1'
+      - '.github/workflows/windows-monitor.yml'
+      - 'Cargo.lock'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      ORIUM_HOST_BUILD_ID: 0.1.0-dev.windows-monitor
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Pin Rust
+        shell: pwsh
+        run: rustup toolchain install 1.95.0 --profile minimal
+      - name: Locate Windows SDK resource compiler
+        shell: pwsh
+        run: |
+          $sdk=Get-ChildItem -LiteralPath "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Directory | Sort-Object Name -Descending | Where-Object { Test-Path (Join-Path $_.FullName 'x64\rc.exe') } | Select-Object -First 1
+          if (-not $sdk) { throw 'Windows SDK resource compiler missing' }
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value (Join-Path $sdk.FullName 'x64')
+      - name: Collector tests and current-source Host build
+        shell: pwsh
+        run: |
+          cargo +1.95.0 test --locked -p orium-monitor --no-default-features --lib
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +1.95.0 build --locked -p zvyaz-mac-agent --bin orium-host --jobs 2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Read-only native CLI acceptance
+        shell: pwsh
+        run: ./scripts/tests/Test-NativeWindowsMonitor.ps1 -Binary ./target/debug/orium-host.exe

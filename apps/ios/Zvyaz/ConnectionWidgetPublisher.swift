@@ -29,7 +29,11 @@ struct ConnectionWidgetPublisher:ViewModifier {
 struct ConnectionWidgetSettings:View {
     @AppStorage("orium.widget.shareStatus") private var enabled=false
     var body:some View {
-        Toggle("Показывать последний статус в виджете",isOn:$enabled).disabled(ConnectionWidgetStore.group==nil)
-        Text(ConnectionWidgetStore.group==nil ? "Виджет открывает ORIUM. Для общего снимка статуса нужна сборка с App Groups и соответствующим provisioning.":"Виджету передаются имя компьютера и последнее состояние, без ключей и адресов. Через 30 секунд статус считается устаревшим. Виджет не поддерживает SSH в фоне.").font(.caption).foregroundStyle(.secondary)
+        if ConnectionWidgetStore.group == nil {
+            LabeledContent("Виджет", value: "Только запуск")
+                .accessibilityIdentifier("widget.launchOnly")
+        } else {
+            Toggle("Имя и статус в виджете", isOn: $enabled)
+        }
     }
 }

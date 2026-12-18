@@ -65,3 +65,35 @@ enum ProfileImport {
         return try decoder.decode(ClientProfile.self, from: data)
     }
 }
+
+/// One Keychain item is authoritative. The existing top-level client fields
+/// remain readable by older versions. Never send local metadata to Rust or
+/// accept a public identity from imported JSON.
+struct StoredProfile {
+    let profile: ClientProfile
+    let publicKey: String
+
+    func encoded() throws -> Data {
+        let data = try JSONEncoder().encode(profile)
+        guard var fields = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw ProfileImport.Failure.invalid
+        }
+        fields["localPublicKey"] = publicKey
+        return try JSONSerialization.data(withJSONObject: fields)
+    }
+
+    static func decode(_ data: Data, legacy: () throws -> Data?) throws -> StoredProfile {
+        let profile = try JSONDecoder().decode(ClientProfile.self, from: data)
+        let fields = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        if let key = fields?["localPublicKey"] as? String {
+            return StoredProfile(profile: profile, publicKey: key)
+        }
+        if let bytes = try legacy() {
+            let identity = try JSONDecoder().decode(DeviceIdentity.self, from: bytes)
+            if identity.private_key == profile.private_key {
+                return StoredProfile(profile: profile, publicKey: identity.public_key)
+            }
+        }
+        return StoredProfile(profile: profile, publicKey: "")
+    }
+}

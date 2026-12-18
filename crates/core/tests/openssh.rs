@@ -38,13 +38,33 @@ impl Drop for Daemon {
 #[tokio::test]
 #[ignore = "requires /usr/sbin/sshd and permission to launch a temporary loopback SSH server"]
 async fn system_openssh_interactive_shell_over_relay() -> Result<()> {
-    check_system_openssh(false).await
+    check_system_openssh(Probe::Shell).await
 }
 
 #[tokio::test]
 #[ignore = "requires system sshd and tmux; isolated socket and temporary loopback keys only"]
 async fn system_tmux_process_survives_ssh_reconnect() -> Result<()> {
-    check_system_openssh(true).await
+    check_system_openssh(Probe::Full).await
+}
+
+#[tokio::test]
+#[ignore = "requires system sshd, tmux and running native monitor; 30 minutes"]
+async fn terminal_monitor_soak() -> Result<()> {
+    check_system_openssh(Probe::Soak).await
+}
+
+#[tokio::test]
+#[ignore = "requires system sshd and tmux; no Docker inventory"]
+async fn network_only_tmux_reconnect() -> Result<()> {
+    check_system_openssh(Probe::Network).await
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Probe {
+    Shell,
+    Full,
+    Network,
+    Soak,
 }
 
 struct TmuxFixture {
@@ -93,7 +113,8 @@ impl Drop for TmuxFixture {
     }
 }
 
-async fn check_system_openssh(use_tmux: bool) -> Result<()> {
+async fn check_system_openssh(probe: Probe) -> Result<()> {
+    let use_tmux = probe != Probe::Shell;
     let temp = tempfile::tempdir()?;
     let tmux = if use_tmux {
         let binary = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
@@ -180,7 +201,7 @@ async fn check_system_openssh(use_tmux: bool) -> Result<()> {
     anyhow::ensure!(listening, "isolated sshd did not start");
     // External mode is opt-in for the tmux test only. Its URL must be a local
     // SSH forward, and credentials must belong to a disposable probe route.
-    let external = if use_tmux {
+    let external = if probe == Probe::Full {
         std::env::var_os("ZVYAZ_TEST_REMOTE_RELAY")
     } else {
         None
@@ -244,7 +265,9 @@ async fn check_system_openssh(use_tmux: bool) -> Result<()> {
         allowed_ports: vec![web_port],
         tmux_session: None,
     };
-    let result = tokio::time::timeout(Duration::from_secs(75), async {
+    let soak = probe == Probe::Soak;
+    let result = tokio::time::timeout(Duration::from_secs(if soak { 1900 } else { 75 }), async {
+        if soak { return soak_workspace(&config).await; }
         if let Some(tmux) = &tmux {
             let session = connect_after_close(&config).await.context("initial valid SSH connect")?;
             check_http(&session, web_port, &web_body).await.context("initial HTTP forwarding")?;
@@ -270,7 +293,7 @@ async fn check_system_openssh(use_tmux: bool) -> Result<()> {
             drop(resumed);
             tokio::time::sleep(Duration::from_millis(500)).await;
             eprintln!("stock OpenSSH: starting four-tab workspace probe");
-            check_workspace(&config, tmux).await.context("four-PTY workspace on stock OpenSSH")?;
+            check_workspace(&config, tmux, probe).await.context("four-PTY workspace on stock OpenSSH")?;
             if std::env::var_os("ZVYAZ_TEST_NATIVE_MONITOR").is_some() {check_native_monitor(&config).await?;}
             tokio::time::sleep(Duration::from_millis(500)).await;
             eprintln!("stock OpenSSH: workspace passed; checking authorization/pin rejection");
@@ -428,7 +451,7 @@ async fn wait_marker(shell: &mut russh::Channel<russh::client::Msg>, marker: &[u
     bail!("PTY closed without expected tmux output")
 }
 
-async fn check_workspace(config: &ClientConfig, tmux: &TmuxFixture) -> Result<()> {
+async fn check_workspace(config: &ClientConfig, tmux: &TmuxFixture, probe: Probe) -> Result<()> {
     use base64::{Engine, engine::general_purpose::STANDARD};
     use tokio::sync::{mpsc, watch};
     use zvyaz_core::workspace::{self, Command as Input, Event, Request, TerminalSpec};
@@ -512,11 +535,13 @@ async fn check_workspace(config: &ClientConfig, tmux: &TmuxFixture) -> Result<()
                 break;
             }
         }
-        tx.send(Input::InspectDocker).await?;
-        loop {
-            if let Event::Docker{text}=output.recv().await.context("Docker snapshot")? {
-                anyhow::ensure!(text.contains("NAMES") && text.contains("IMAGE") && text.contains("PORTS"),"Docker Desktop read-only inventory failed");
-                break;
+        if probe == Probe::Full {
+            tx.send(Input::InspectDocker).await?;
+            loop {
+                if let Event::Docker{text}=output.recv().await.context("Docker snapshot")? {
+                    anyhow::ensure!(text.contains("NAMES") && text.contains("IMAGE") && text.contains("PORTS"),"Docker Desktop read-only inventory failed");
+                    break;
+                }
             }
         }
         tx.send(Input::InspectProcesses).await?;
@@ -629,4 +654,79 @@ async fn check_native_monitor(config: &ClientConfig) -> Result<()> {
     stop.cancel();
     task.await?;
     result?
+}
+
+// Opt in on a Mac with the native monitor installed. No real device credentials.
+async fn soak_workspace(config: &ClientConfig) -> Result<()> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use tokio::sync::{mpsc, watch};
+    use zvyaz_core::workspace::{self, Command, Event, Request, TerminalSpec};
+    let (tx, rx) = mpsc::channel(8);
+    let (events, mut output) = mpsc::channel(32);
+    let (_path, network) = watch::channel(true);
+    let stop = CancellationToken::new();
+    let task = tokio::spawn(workspace::run(
+        Request {
+            version: 1,
+            config: config.clone(),
+            terminals: vec![TerminalSpec {
+                id: 0,
+                name: "zvyaz_test".into(),
+                cols: 80,
+                rows: 24,
+            }],
+        },
+        rx,
+        events,
+        stop.clone(),
+        network,
+    ));
+    let check = async {
+        let epoch = loop {
+            match output.recv().await.context("setup")? {
+                Event::TerminalState{epoch,value,..} if value=="connected" => break epoch,
+                Event::State{value} if value=="connecting" || value=="connected" => {},
+                Event::State{..}|Event::TerminalError{..} => bail!("setup failed"),
+                _ => {}
+            }
+        };
+        tx.send(Command::SystemMonitor{enabled:true,mode:Default::default()}).await?;
+        let start = std::time::Instant::now();
+        for cycle in 0..=180 {
+            let marker = format!("SOAK_{cycle}_OK");
+            let line = format!("printf 'SOAK_%s_OK\\n' {cycle}\n");
+            tx.send(Command::TerminalInput{id:0,epoch,data:STANDARD.encode(line)}).await?;
+            let mut buffer = Vec::new();
+            let mut sample = false;
+            let mut reply = false;
+            let deadline = tokio::time::sleep(Duration::from_secs(10));
+            tokio::pin!(deadline);
+            loop {
+                tokio::select! {
+                    _=&mut deadline => break,
+                    event=output.recv()=>match event.context("ended")? {
+                        Event::TerminalOutput{data,..}=> {
+                            buffer.extend(STANDARD.decode(data)?);
+                            anyhow::ensure!(buffer.len()<65536);
+                            reply |= buffer.windows(marker.len()).any(|w| w==marker.as_bytes());
+                        }
+                        Event::Metrics{text}=> {
+                            let point:orium_monitor::Snapshot=serde_json::from_str(&text)?;
+                            point.validate()?;
+                            sample = true;
+                        }
+                        Event::MetricsEnded{..}=>bail!("monitor ended"), Event::State{..}=>bail!("session interrupted"), Event::TerminalState{..}|Event::TerminalError{..}=>bail!("terminal interrupted"),
+                        Event::Connectivity{reconnects,active_tasks,..}=>anyhow::ensure!(reconnects==0 && active_tasks<=4),
+                        _=>{}
+                    }
+                }
+            }
+            anyhow::ensure!(reply && sample,"probe {cycle}: terminal={reply} monitor={sample}");
+            if cycle%6==0 {eprintln!("soak: {}s",start.elapsed().as_secs());}
+        }
+        anyhow::Ok(())
+    }.await;
+    stop.cancel();
+    tokio::time::timeout(Duration::from_secs(3), task).await??;
+    check
 }

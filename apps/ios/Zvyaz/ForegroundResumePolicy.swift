@@ -8,6 +8,15 @@ struct ForegroundResumePolicy {
     private(set) var networkAvailable = true
     private(set) var wantsConnection = false
 
+    func monitorMode(_ requested: String?) -> String? {
+        guard let requested else { return nil }
+        return foreground ? requested : "emergency"
+    }
+
+    func canKeepSession(active: Bool, approved: Bool) -> Bool {
+        wantsConnection && active && approved
+    }
+
     mutating func requestConnection() { wantsConnection = true }
     mutating func stop() { wantsConnection = false }
     mutating func foregroundChanged(_ value: Bool, active: Bool, starting: Bool) -> Action {
@@ -22,5 +31,19 @@ struct ForegroundResumePolicy {
     }
     func resumeAction(active: Bool, starting: Bool) -> Action {
         foreground && networkAvailable && wantsConnection && !active && !starting ? .resumeAuthentication : .none
+    }
+}
+
+/// Compare against the last delivered path, so A → B → A inside
+/// the debounce window doesn't tear down a working session.
+struct SessionPath: Equatable, Sendable {
+    let available: Bool
+    let wifi: Bool
+    let cellular: Bool
+    let wired: Bool
+
+    func requiresNotification(after previous: Self?) -> Bool {
+        guard let previous else { return !available }
+        return available != previous.available || (available && self != previous)
     }
 }

@@ -11,14 +11,13 @@ struct PocketDevTools: View {
                 Button("Очистить") { page.clear?(); page.console = ""; page.summary = "" }
             }
             Toggle("Собирать консоль этой страницы", isOn: $page.diagnosticsEnabled)
-            Text("Переключение перезагружает страницу. Консоль может содержать секреты сайта; хранится только в памяти, максимум 128 записей. Объекты не раскрываются.").font(.caption).foregroundStyle(.secondary)
+            Text("Страница перезагрузится. Консоль может содержать личные данные.").font(.caption).foregroundStyle(.secondary)
             HStack {
                 Text(page.httpStatus.map { "HTTP \(String($0))" } ?? "HTTP: нет ответа")
                 if let elapsed = page.loadMilliseconds { Text("Загрузка: \(String(elapsed)) мс") }
             }.font(.caption.monospaced())
             if !page.summary.isEmpty { Text(page.summary).font(.caption.monospaced()) }
             ScrollView { Text(page.console.isEmpty ? "Нет собранных сообщений. Включите сбор, затем нажмите «Снимок»." : page.console).font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 160)
-            Text("Сводка DOM и viewport — данные страницы, не полный Safari Web Inspector. HTTP выше относится к навигации, не ко всем ресурсам.").font(.caption2).foregroundStyle(.secondary)
         }.padding(14).background(ZColor.surface)
     }
 }

@@ -516,3 +516,149 @@ extension StatusObservationTests {
         #endif
     }
 }
+
+extension StatusObservationTests {
+    @MainActor
+    func testFilesCancelRejectsStaleResponsesAndKeepsNewRequest() async throws {
+        let files = RemoteFilesController()
+        var latest: UInt64?
+        files.send = { command in
+            if let request = command["request"] as? [String: Any] { latest = request["id"] as? UInt64 }
+            return true
+        }
+        files.list(".")
+        for _ in 0..<100 where latest == nil { await Task.yield() }
+        let old = try XCTUnwrap(latest)
+        files.cancel()
+        XCTAssertFalse(files.busy)
+        latest = nil
+        files.list("/")
+        for _ in 0..<100 where latest == nil { await Task.yield() }
+        let current = try XCTUnwrap(latest)
+        XCTAssertNotEqual(current, old)
+        files.receive(RemoteFileResponse(id: old, kind: "list", path: "/stale", entries: [], truncated: false, offset: 0, size: 0, data: nil, error: nil))
+        XCTAssertEqual(files.path, ".")
+        files.receive(RemoteFileResponse(id: current, kind: "list", path: "/", entries: [], truncated: true, offset: 0, size: 0, data: nil, error: nil))
+        for _ in 0..<100 where files.busy { await Task.yield() }
+        XCTAssertEqual(files.path, "/")
+        XCTAssertTrue(files.hasDirectory)
+        XCTAssertTrue(files.truncated)
+        XCTAssertFalse(files.busy)
+        files.cancel()
+    }
+
+    func testFilesLocalDestinationRejectsTraversalAndStreamsBytes() async throws {
+        for name in ["..", ".", "a/b", "a\\b", "\nfile", ""] { XCTAssertFalse(LocalTransferFile.validName(name)) }
+        XCTAssertTrue(LocalTransferFile.validName("file 'quoted'.txt"))
+        let file = LocalTransferFile()
+        let url = try await file.openDestination(name: "test.bin")
+        let data = Data(repeating: 42, count: 16384)
+        try await file.write(data)
+        try await file.write(Data([1, 2, 3]))
+        try await file.close()
+        XCTAssertEqual(try Data(contentsOf: url), data + Data([1, 2, 3]))
+        await file.cleanup()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+    }
+}
+
+
+extension StatusObservationTests {
+    func testUploadedFileLocationIsExplicitAndIndependentOfCurrentFolder() {
+        let file = UploadedRemoteFile(name: "report.txt", directory: "/Users/example/Documents", size: 12)
+        XCTAssertEqual(file.path, "/Users/example/Documents/report.txt")
+        XCTAssertEqual(UploadedRemoteFile(name: "root.txt", directory: "/", size: 0).path, "/root.txt")
+    }
+}
+
+extension StatusObservationTests {
+    @MainActor
+    func testDownloadUploadedFileUsesItsOriginalFolder() async throws {
+        let files = RemoteFilesController()
+        files.path = "/another-folder"
+        files.uploaded = UploadedRemoteFile(name: "sent.txt", directory: "/original-folder", size: 0)
+        var operation: [String: Any]?
+        files.send = { command in
+            if let request = command["request"] as? [String: Any] { operation = request["operation"] as? [String: Any] }
+            return true
+        }
+        files.fetchUploaded()
+        for _ in 0..<100 where operation == nil { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(operation?["op"] as? String, "download")
+        XCTAssertEqual(operation?["path"] as? String, "/original-folder/sent.txt")
+        files.cancel()
+        XCTAssertFalse(files.busy)
+    }
+}
+
+final class ConnectionNoticeTests: XCTestCase {
+    func testRussianNotices() {
+        XCTAssertEqual(ConnectionNotice.message("transport Tls: Certificate"), "Не удалось проверить сертификат сервера.")
+        XCTAssertEqual(ConnectionNotice.message("SSH channel operation timed out"), "Терминал не ответил вовремя.")
+        for kind in ["Network","Timeout","Busy","Closed","TlsAlert(AccessDenied)","Unauthorized","RateLimited","Protocol"] {
+            XCTAssertNotEqual(ConnectionNotice.message("transport Stream: " + kind), ConnectionNotice.message(nil))
+        }
+        XCTAssertEqual(ConnectionNotice.message("unknown private detail"), ConnectionNotice.message(nil))
+    }
+}
+
+#if targetEnvironment(simulator)
+final class StabilizationTests: XCTestCase {
+    func testStoredProfileLegacyMigrationAndStaleIdentity() throws {
+        var profile = ClientProfile()
+        profile.private_key = "isolated-fixture"
+        let legacy = try JSONEncoder().encode(profile)
+        let identity = DeviceIdentity(private_key: profile.private_key, public_key: "fixture")
+        let matched = try StoredProfile.decode(legacy) { try JSONEncoder().encode(identity) }
+        XCTAssertTrue(matched.publicKey == identity.public_key)
+        let stale = try StoredProfile.decode(legacy) {
+            try JSONEncoder().encode(DeviceIdentity(private_key: "other", public_key: "other"))
+        }
+        XCTAssertTrue(stale.publicKey.isEmpty)
+        let migrated = try matched.encoded()
+        let current = try StoredProfile.decode(migrated) { throw CocoaError(.fileReadUnknown) }
+        XCTAssertTrue(current.publicKey == identity.public_key)
+        let compatible = try JSONDecoder().decode(ClientProfile.self, from: migrated)
+        XCTAssertTrue(compatible.private_key == profile.private_key)
+    }
+
+    @MainActor func testFailedRotationAndRestart() async throws {
+        let id = UUID()
+        var writes = 0
+        let first = ConnectionModel(deviceID: id, legacyStorage: false) { data, account in
+            writes += 1
+            guard writes == 1 else { throw CocoaError(.fileWriteUnknown) }
+            try KeychainStore.save(data, account: account)
+        }
+        defer { try? KeychainStore.delete(account: first.scopedStorage("client")) }
+        await first.generateIdentity()
+        let key = first.publicKey
+        XCTAssertFalse(key.isEmpty)
+        let before = first.profile.private_key
+        await first.generateIdentity()
+        XCTAssertEqual(writes, 2)
+        XCTAssertNotNil(first.error)
+        XCTAssertTrue(key == first.publicKey && before == first.profile.private_key)
+        let restarted = ConnectionModel(deviceID: id, legacyStorage: false)
+        restarted.load(allowAutomaticStartup: false)
+        XCTAssertTrue(key == restarted.publicKey && before == restarted.profile.private_key)
+    }
+
+    @MainActor func testCancelRetryEndsWithSession() async throws {
+        let files = RemoteFilesController()
+        var attempts = 0
+        files.send = { command in
+            XCTAssertTrue(command["type"] as? String == "files_cancel")
+            attempts += 1
+            return attempts == 2
+        }
+        files.cancel()
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(attempts, 2)
+        files.cancel()
+        files.connectionLost()
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(attempts, 3)
+    }
+}
+#endif

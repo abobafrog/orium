@@ -14,15 +14,20 @@ from mac_loopback_ssh_policy import validate_effective
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def require(condition, message="Administrative safety check failed"):
+    if not condition:
+        raise ValueError(message)
+
+
 def main():
     user = getpass.getuser()
-    assert re.fullmatch(r'[A-Za-z0-9_.-]{1,64}', user)
+    require(re.fullmatch(r'[A-Za-z0-9_.-]{1,64}', user))
     source = ROOT / '.local/iphone.pub'
-    assert source.is_file() and not source.is_symlink() and source.stat().st_mode & 0o077 == 0
+    require(source.is_file() and not source.is_symlink() and source.stat().st_mode & 0o077 == 0)
     parts = source.read_text().strip().split()
-    assert len(parts) in (2, 3) and parts[0] == 'ssh-ed25519'
+    require(len(parts) in (2, 3) and parts[0] == 'ssh-ed25519')
     decoded = base64.b64decode(parts[1], validate=True)
-    assert len(decoded) == 51 and decoded[:19] == b'\x00\x00\x00\x0bssh-ed25519\x00\x00\x00\x20'
+    require(len(decoded) == 51 and decoded[:19] == b'\x00\x00\x00\x0bssh-ed25519\x00\x00\x00\x20')
     fingerprint = 'SHA256:' + base64.b64encode(hashlib.sha256(decoded).digest()).decode().rstrip('=')
     out = ROOT / '.local/mac-ssh-review'
     out.mkdir(mode=0o700)
@@ -51,6 +56,7 @@ PermitTunnel no
 PermitUserRC no
 PermitUserEnvironment no
 PermitTTY yes
+Subsystem sftp internal-sftp
 MaxAuthTries 3
 MaxSessions 4
 MaxStartups 4:30:8

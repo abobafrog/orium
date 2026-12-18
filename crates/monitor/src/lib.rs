@@ -490,3 +490,5 @@ pub mod series;
 pub mod host_information;
 
 pub mod linux_portable;
+
+pub mod windows;

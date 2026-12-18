@@ -30,7 +30,7 @@ CPU вычисляется из разницы накопленного process 
 
 Отчёт содержит роли, hashes и численные counters, без arguments/paths/профилей/имён других приложений. Ограничены descendants, sample count, subprocess timeout и размер вывода. Приватный файл обновляется атомарно.
 
-Это пассивное наблюдение development session. Пользовательская активность и параллельные сборки/тесты не стандартизованы. iPhone, energy/battery, frame latency и посторонние OS processes не измеряются. Результаты нельзя выдавать за controlled idle benchmark всего продукта.
+Это пассивное наблюдение development session. Пользовательская активность и параллельные сборки/тесты не стандартизованы. iPhone, energy/battery, frame latency, системный OpenSSH/tmux и OS-managed helpers вне выбранного дерева не измеряются. Результаты нельзя выдавать за controlled idle benchmark всего продукта.
 
 ## Локальные проверки измерителя
 

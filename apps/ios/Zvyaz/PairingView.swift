@@ -25,27 +25,31 @@ struct PairingView: View {
     }
     var body: some View {
         List {
-            Section("Подключение по QR") {
-                Text("Откройте QR-приглашение в ORIUM Host на Mac. Приглашение действует до 5 минут; приватный ключ остаётся на iPhone.")
+            Section("1. На Mac") {
+                Text("Создайте QR-код в ORIUM Host.")
+            }
+            Section("2. На iPhone") {
                 if model.profile.private_key.isEmpty {
-                    Button("Создать ключ этого iPhone") { Task { await model.generateIdentity() } }.disabled(busy)
+                    Text("Mac узнает этот iPhone по ключу.")
+                    Button("Создать ключ на iPhone") { Task { await model.generateIdentity() } }
+                        .disabled(busy || model.connectionRequested)
                 }
-                Button("Сканировать QR-приглашение") { scanning = true }.disabled(busy || model.active || model.profile.private_key.isEmpty || fingerprint == nil || !PairingScanner.supported)
+                if let error = model.error { Text(error).foregroundStyle(.red) }
+                Button("Сканировать QR-код") { scanning = true }.accessibilityIdentifier("pairing.scan").disabled(busy || model.active || model.profile.private_key.isEmpty || fingerprint == nil || !PairingScanner.supported)
                 if !PairingScanner.supported { Text("Сканер недоступен. Нужен поддерживаемый iPhone и разрешение камеры в настройках iOS.").font(.caption) }
                 if model.active { Text("Сначала отключитесь от текущего компьютера. Сохранённый профиль не меняется до успешного получения нового.").font(.caption) }
             }
-            if let fingerprint { Section("Ключ этого iPhone — сверьте в ORIUM Host") { Text(fingerprint).font(.caption.monospaced()).textSelection(.enabled) } }
-            if busy { Section { ProgressView("Ожидание разрешения на Mac…"); Text("Оставьте этот экран открытым, сверьте ключ и подтвердите запрос в ORIUM Host. Пока идёт сопряжение, экран iPhone не гаснет. Ожидание ограничено сроком QR — до 5 минут.").font(.caption); Button("Отменить", role: .cancel) { cancel(); message = "Сопряжение отменено. Прежний профиль сохранён." } } }
+            if let fingerprint { Section("3. Сверьте код на Mac и iPhone") { Text(fingerprint).font(.caption.monospaced()).textSelection(.enabled) } }
+            if busy { Section { ProgressView("Ожидание разрешения на Mac…"); Text("Сверьте код и подтвердите запрос на Mac в течение 5 минут.").font(.caption); Button("Отменить", role: .cancel) { cancel(); message = "Сопряжение отменено. Прежний профиль сохранён." } } }
             if let message { Text(message).textSelection(.enabled) }
-            Text("На компьютере нужно отдельно разрешить новый ключ SSH и подготовить постоянный маршрут. Получение профиля не доказывает работоспособность постоянного SSH; после этого проверьте подключение.").font(.caption)
-        }.navigationTitle("QR-сопряжение")
+        }.navigationTitle("Подключение по QR").navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $scanning) {
                 ZStack(alignment: .topTrailing) {
                     PairingScanner(scanned: { text in scanning = false; pair(text) }, failed: { scanning = false; message = "Не удалось открыть камеру. Проверьте разрешение iOS." })
                     Button("Закрыть") { scanning = false }.padding().background(.regularMaterial)
                 }
             }
-            .confirmationDialog("Сохранить полученное подключение?",isPresented:$confirmProfile) {
+            .confirmationDialog("Сохранить полученное подключение?",isPresented:$confirmProfile, titleVisibility: .visible) {
                 Button("Сохранить профиль") {
                     if var data=receivedProfile {model.importProfile(data);data.resetBytes(in:0..<data.count)}
                     receivedProfile=nil

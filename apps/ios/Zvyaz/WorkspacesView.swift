@@ -11,9 +11,7 @@ struct WorkspacesView: View {
     private var account: String { model.scopedStorage("workspaces.v1.\(model.profile.relay.route).\(model.profile.host_fingerprint).\(model.profile.username)") }
     var body: some View {
         List {
-            Section {ZHero(eyebrow:"WORKSPACE",title:"Пространства",detail:"Терминал, проекты и рабочий контекст",symbol:"square.stack.3d.up",color:.cyan)}.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top:0,leading:0,bottom:0,trailing:0))
             Section {
-                Text("Контекст этого iPhone: tmux, разрешённый сайт и заметка. Синхронизация заметок с компьютером ещё не поддерживается.").font(.caption)
                 Button("Создать пространство", systemImage: "plus") { draft = WorkspaceRecord(title: "", terminal: "zvyaz_" + String(UUID().uuidString.prefix(8)).lowercased(), note: "") }.disabled(records.count >= 8 || model.profile.host_fingerprint.isEmpty)
             }
             if let failure { Text(failure).foregroundStyle(.orange) }
@@ -49,7 +47,7 @@ struct WorkspacesView: View {
                 if save(updated) { draft = nil; return true }
                 return false
             } }
-            .confirmationDialog("Удалить сохранённый контекст?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+            .confirmationDialog("Удалить сохранённый контекст?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
                 Button("Удалить", role: .destructive) { if let deleting { _ = save(records.filter { $0.id != deleting }) }; deleting = nil }
             } message: { Text("Заметка будет удалена с iPhone. Процессы tmux и сервер проекта на компьютере продолжат работать.") }
     }
@@ -90,7 +88,6 @@ private struct WorkspaceEditor: View {
                     ForEach(Array(Set(ports + (record.port.map { [$0] } ?? []))).sorted(), id: \.self) { Text(verbatim: String($0)).tag(Optional($0)) }
                 }
                 Section("Локальная заметка") { TextEditor(text: $record.note).frame(minHeight: 140); Text("\(record.note.utf8.count) / 4096 байт · Keychain этого iPhone").font(.caption) }
-                Text("Сохранение не запускает команды и серверы. Для существующей сессии укажите её tmux-имя.").font(.caption)
             }.navigationTitle("Рабочее пространство").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("Сохранить") { failure = !save(record) }.disabled(!record.valid) } }
         }

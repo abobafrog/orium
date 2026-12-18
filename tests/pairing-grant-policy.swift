@@ -13,6 +13,8 @@ import Foundation
             PairingGrantPolicy.matches(publicKey:k,approvalID:marker,expires:date,authorized:text)
         }
         precondition(match())
+        precondition(!match(key,id,expiry,"# "+valid))
+        precondition(!match(key,id,expiry,"  # "+valid))
         precondition(!match(key,id,expiry.addingTimeInterval(300))) // spurious next-invitation record
         precondition(!match(key,id,expiry.addingTimeInterval(86400))) // no extension
         precondition(!match(key,"other-device"))
@@ -28,6 +30,6 @@ import Foundation
             _ = try LANTrustPolicy.deadline(grants:[.init(expires:expiry,revoking:true)],now:now)
             preconditionFailure("Pending revocation allowed LAN")
         } catch LANTrustPolicy.Failure.unfinishedRevocation {} catch { preconditionFailure("Unexpected policy error") }
-        print("Pairing/LAN grant policy: 12 checks passed")
+        print("Pairing/LAN grant policy: exact grant, comments and revocation checks passed")
     }
 }
