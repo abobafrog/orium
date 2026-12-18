@@ -13,8 +13,6 @@ struct ServerDoctorView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                ZHero(eyebrow:"SERVICE HEALTH",title:"Server Doctor",detail:model.displayName+" · диагностика проектов",symbol:"stethoscope",color:.orange)
-                Text("Проверка HTTP через существующий SSH-туннель. Никаких изменений конфигурации.").foregroundStyle(ZColor.muted)
                 if allowed.isEmpty { Text("Сначала добавьте разрешённый порт в настройках подключения.") }
                 else { Picker("Порт проекта", selection: $selected) { ForEach(allowed, id: \.self) { Text(verbatim: String($0)).tag($0) } } }
                 Label(model.connected ? "SSH подключён" : "SSH не подключён", systemImage: model.connected ? "checkmark.shield" : "network.slash")
@@ -29,7 +27,6 @@ struct ServerDoctorView: View {
                 }
                 if let failure { ZFailure(message: failure) }
                 if let measured { Text("Проверено: \(measured.formatted(date: .omitted, time: .standard))").font(.caption).foregroundStyle(ZColor.muted) }
-                Text("Запрос HEAD / без cookies и авторизации. Перенаправления не выполняются, тело ответа не сохраняется. Время ответа включает SSH/Relay и обработку сервером — это не ping.").font(.caption).foregroundStyle(ZColor.muted)
             }.padding(20)
         }.background(ZBackdrop()).navigationTitle("Диагностика сайта").navigationBarTitleDisplayMode(.inline)
             .onAppear { if !allowed.contains(selected) { selected = allowed.first ?? 0 } }

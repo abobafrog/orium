@@ -402,6 +402,34 @@ mod tests {
         }
     }
     #[test]
+    fn numeric_volume_uuid_keeps_the_sample_and_excludes_mount_paths() -> Result<()> {
+        let id = "12345678-9abc-4def-8012-3456789abcde";
+        let mut point = sample(1000);
+        point.volumes = Some(vec![crate::Volume {
+            persistent_id: Some(id.into()),
+            mount: "/Volumes/Private".into(),
+            filesystem: "apfs".into(),
+            total_bytes: 4096,
+            available_bytes: 1024,
+            read_only: false,
+        }]);
+        let dir = tempfile::tempdir()?;
+        let mut history = History::open(&dir.path().join("history.sqlite"))?;
+        history.append(std::slice::from_ref(&point), 2000)?;
+        assert_eq!(history.range(0, 2000, 10)?.len(), 1);
+        let key = format!("volumes.{id}.available_bytes");
+        let values = crate::series::values(&point)?;
+        assert_eq!(values.get(&key), Some(&1024.0));
+        assert!(values.keys().all(|k| !k.contains("Private")));
+        assert!(!crate::series::valid_key(id));
+        for invalid in ["", "1.not-a-uuid", "/Volumes/Private"] {
+            point.volumes.as_mut().unwrap()[0].persistent_id = Some(invalid.into());
+            assert!(crate::series::values(&point).is_err());
+        }
+        Ok(())
+    }
+
+    #[test]
     fn event_read_retention_without_new_writes() -> Result<()> {
         let dir = tempfile::tempdir()?;
         let mut history = History::open(&dir.path().join("events.sqlite"))?;

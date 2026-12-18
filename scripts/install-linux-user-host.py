@@ -6,13 +6,18 @@ Run on Ubuntu only after encrypted credential and scoped route preparation.
 import argparse,datetime,json,os,re,signal,stat,subprocess,tempfile,time
 from pathlib import Path
 
+def require(condition, message="Administrative safety check failed"):
+    if not condition:
+        raise ValueError(message)
+
+
 def run(args,**kw):return subprocess.run(args,check=True,capture_output=True,timeout=20,**kw)
 def read(path,limit=65536):
  fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW)
  with os.fdopen(fd,'rb') as f:
   m=os.fstat(f.fileno())
-  assert stat.S_ISREG(m.st_mode) and m.st_uid==os.getuid() and m.st_nlink==1 and m.st_mode&0o022==0 and m.st_size<=limit,'unsafe dedicated input'
-  data=f.read(limit+1);assert len(data)<=limit
+  require(stat.S_ISREG(m.st_mode) and m.st_uid==os.getuid() and m.st_nlink==1 and m.st_mode&0o022==0 and m.st_size<=limit,'unsafe dedicated input')
+  data=f.read(limit+1);require(len(data)<=limit)
   return data
 
 def new(path,data,mode=0o600):
@@ -22,7 +27,7 @@ def new(path,data,mode=0o600):
 def stop(root,name,expected,dry=False):
  path=root/name
  if not path.exists():return
- pid=json.loads(read(path))['pid'];assert type(pid)is int and pid>1
+ pid=json.loads(read(path))['pid'];require(type(pid)is int and pid>1)
  try:fd=os.pidfd_open(pid)
  except ProcessLookupError:return
  try:
@@ -31,7 +36,7 @@ def stop(root,name,expected,dry=False):
   if name=='sshd-process.json':
    title=rb'sshd: /usr/sbin/sshd -D -e -f '+re.escape(expected.encode())+rb' \[listener\] [0-9]+ of [0-9]+-[0-9]+ startups'
    exact=exact or (re.fullmatch(title,args[0]) is not None and (process/'exe').resolve()==Path('/usr/sbin/sshd'))
-  assert exact,'dedicated process identity changed'
+  require(exact,'dedicated process identity changed')
   if dry:return
   signal.pidfd_send_signal(fd,signal.SIGTERM)
   for _ in range(100):
@@ -42,29 +47,29 @@ def stop(root,name,expected,dry=False):
 
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('stage',type=Path);p.add_argument('--apply',action='store_true');args=p.parse_args()
- assert os.geteuid()!=0,'run as dedicated user, never root'
+ require(os.geteuid()!=0,'run as dedicated user, never root')
  home=Path.home();root=home/'.local/share/orium-host';stage=args.stage.resolve(strict=True)
- assert stage.is_relative_to(home/'.local/share'),'private user staging required'
- assert stat.S_IMODE(root.stat().st_mode)==0o700 and not root.is_symlink()
- manifest=json.loads(read(stage/'install.json'));assert set(manifest)=={'version','expires_at','public_key','fingerprint'} and manifest['version']==1
- expiry=manifest['expires_at'];assert type(expiry)is int and time.time()<expiry<=time.time()+30*86400
- key=manifest['public_key'];assert re.fullmatch(r'ssh-ed25519 [A-Za-z0-9+/]{68}',key)
+ require(stage.is_relative_to(home/'.local/share'),'private user staging required')
+ require(stat.S_IMODE(root.stat().st_mode)==0o700 and not root.is_symlink())
+ manifest=json.loads(read(stage/'install.json'));require(set(manifest)=={'version','expires_at','public_key','fingerprint'} and manifest['version']==1)
+ expiry=manifest['expires_at'];require(type(expiry)is int and time.time()<expiry<=time.time()+30*86400)
+ key=manifest['public_key'];require(re.fullmatch(r'ssh-ed25519 [A-Za-z0-9+/]{68}',key))
  oldkeys=read(root/'authorized_keys',32768);rows=oldkeys.decode().splitlines(keepends=True)
- matches=[i for i,line in enumerate(rows) if key in line];assert len(matches)==1,'only the existing dedicated device key can be renewed'
- assert re.search(r'expiry-time="[0-9]{14}Z"',rows[matches[0]])
+ matches=[i for i,line in enumerate(rows) if key in line];require(len(matches)==1,'only the existing dedicated device key can be renewed')
+ require(re.search(r'expiry-time="[0-9]{14}Z"',rows[matches[0]]))
  pin=run(['ssh-keygen','-lf',str(root/'ssh_host_ed25519_key.pub')],text=True).stdout.split()[1]
- assert pin==manifest['fingerprint'],'existing host pin must be preserved'
+ require(pin==manifest['fingerprint'],'existing host pin must be preserved')
  run(['/usr/sbin/sshd','-t','-f',str(root/'sshd_config')])
  settings=run(['/usr/sbin/sshd','-T','-f',str(root/'sshd_config')],text=True).stdout.lower().splitlines()
- assert [v for v in settings if v.startswith('listenaddress ')]==['listenaddress 127.0.0.1:19232']
- assert 'passwordauthentication no' in settings and 'permitopen 127.0.0.1:8000' in settings
+ require([v for v in settings if v.startswith('listenaddress ')]==['listenaddress 127.0.0.1:19232'])
+ require('passwordauthentication no' in settings and 'permitopen 127.0.0.1:8000' in settings)
  units=home/'.config/systemd/user';names=['orium-host-sshd.service','orium-host.service']
- assert all(not (units/n).exists() and not (units/n).is_symlink() for n in names),'existing units preserved'
+ require(all(not (units/n).exists() and not (units/n).is_symlink() for n in names),'existing units preserved')
  binaries={n:read(stage/n,128*1024*1024) for n in ['orium-host','orium-monitor']}
- credential=read(stage/'host.cred');assert stat.S_IMODE((stage/'host.cred').stat().st_mode)==0o600
+ credential=read(stage/'host.cred');require(stat.S_IMODE((stage/'host.cred').stat().st_mode)==0o600)
  unitdata={n:read(stage/n) for n in names}
  version=root/'versions/stage15';binaryroot=root/'bin'
- assert not version.exists() and not (binaryroot/'orium-monitor').exists() and not (root/'host.cred').exists()
+ require(not version.exists() and not (binaryroot/'orium-monitor').exists() and not (root/'host.cred').exists())
  stop(root,'host-process.json',str(root/'orium-host-expiring'),dry=True)
  stop(root,'sshd-process.json',str(root/'sshd_config'),dry=True)
  if not args.apply:
@@ -79,14 +84,14 @@ def main():
    new(target,binaries[name],0o700);installed.append(target)
   new(root/'host.cred',credential);installed.append(root/'host.cred')
   history=root/'monitor';history.mkdir(mode=0o700,exist_ok=True)
-  assert not history.is_symlink() and history.stat().st_uid==os.getuid() and stat.S_IMODE(history.stat().st_mode)==0o700
+  require(not history.is_symlink() and history.stat().st_uid==os.getuid() and stat.S_IMODE(history.stat().st_mode)==0o700)
   units.mkdir(parents=True,exist_ok=True,mode=0o700)
-  assert not units.is_symlink() and units.stat().st_uid==os.getuid() and units.stat().st_mode&0o022==0
+  require(not units.is_symlink() and units.stat().st_uid==os.getuid() and units.stat().st_mode&0o022==0)
   for name in names:new(units/name,unitdata[name]);installed.append(units/name)
   run(['systemd-analyze','--user','verify',*[str(units/n) for n in names]])
   stamp=datetime.datetime.fromtimestamp(expiry,datetime.timezone.utc).strftime('%Y%m%d%H%M%SZ')
   rows[matches[0]]=re.sub(r'expiry-time="[0-9]{14}Z"','expiry-time="'+stamp+'"',rows[matches[0]])
-  assert read(root/'authorized_keys',32768)==oldkeys,'key file changed concurrently'
+  require(read(root/'authorized_keys',32768)==oldkeys,'key file changed concurrently')
   tmp=backup/'renewed-keys';new(tmp,''.join(rows).encode());os.replace(tmp,root/'authorized_keys');changedkey=True
   stopped.append('host')
   stop(root,'host-process.json',str(root/'orium-host-expiring'))
@@ -97,7 +102,7 @@ def main():
   time.sleep(2)
   for name in names:run(['systemctl','--user','is-active','--quiet',name])
   listeners=run(['ss','-ltnH','sport = :19232'],text=True).stdout.splitlines()
-  assert len(listeners)==1 and '127.0.0.1:19232' in listeners[0],'dedicated listener verification failed'
+  require(len(listeners)==1 and '127.0.0.1:19232' in listeners[0],'dedicated listener verification failed')
   # Autostart is a later commit after external pinned SSH acceptance.
   # This transition only starts the units; it never enables linger.
   new(backup/'applied.json',json.dumps({'version':1,'units':names,'expires_at':expiry,'host_pin_unchanged':True,'linger_changed':False}).encode())

@@ -7,7 +7,7 @@ import SwiftUI
 @MainActor final class PushRegistration:ObservableObject {
     static let shared=PushRegistration()
     @Published private(set) var hasToken=false
-    @Published var status="APNs не включён в сборке Personal Team"
+    @Published var status="Уведомления выключены"
     static var supported:Bool {
         #if ORIUM_APNS_ENABLED
         true
@@ -58,13 +58,9 @@ struct PushSettingsPanel:View {
                 Text(registration.status)
                 Button("Включить уведомления"){Task {await registration.request()}}
                 if registration.hasToken {Button("Скопировать токен для Host"){registration.copyToken()}}
-                Text("Токен связывается с одним iPhone в ORIUM Host вручную. После переустановки/изменения окружения зарегистрируйте и передайте новый токен. Уведомление не подтверждает метрики: откройте приложение и подключитесь к Host.").font(.caption).foregroundStyle(.secondary)
-            }else{
-                Label("Удалённые уведомления пока недоступны",systemImage:"bell.slash")
-                Text("Статус подключения обновляется при открытии ORIUM. Система может приостанавливать приложение в фоне; процессы tmux продолжают работать на компьютере.").font(.caption).foregroundStyle(.secondary)
-            }
-            DisclosureGroup("Сведения для разработчика") {
-                Text("Удалённые уведомления требуют Apple Developer Program, Push Notifications и настроенного сервера доставки. В текущей сборке Personal Team APNs не включён.").font(.caption).foregroundStyle(.secondary)
+            } else {
+                LabeledContent("Уведомления", value: "Недоступны")
+                    .accessibilityIdentifier("push.unavailable")
             }
         }
     }

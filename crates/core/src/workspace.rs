@@ -111,6 +111,7 @@ enum NativeQuery {
     Git(u64, crate::git_inspect::Query),
     ScreenPreview(u64),
     Linux(LinuxTool),
+    WindowsMetrics,
     Platform,
     HostInformation,
     Processes(Option<u32>),
@@ -132,7 +133,8 @@ impl NativeQuery {
                 r#"exec "$HOME/Library/Application Support/ORIUM/bin/orium-screen" capture"#.into()
             }
             Self::Linux(tool) => tool.command(),
-            Self::Platform => "LC_ALL=C /usr/bin/uname -s".into(),
+            Self::WindowsMetrics => windows_metrics_command().into(),
+            Self::Platform => "/usr/bin/uname -s || powershell.exe -NoProfile -NonInteractive -Command \"Write-Output windows\"".into(),
             Self::HostInformation => format!("{prefix}capabilities"),
             Self::Processes(None) => format!("{prefix}processes"),
             Self::MemoryProcesses => format!("{prefix}processes-memory"),
@@ -178,6 +180,7 @@ impl NativeQuery {
                         .unwrap_or_else(|| "{}".to_string()),
                 },
             },
+            Self::WindowsMetrics => Event::WindowsMetrics { text },
             Self::Processes(_) | Self::MemoryProcesses => Event::NativeProcesses { text },
             Self::Platform => Event::HostPlatform { text },
             Self::HostInformation => Event::HostInformation { text },
@@ -233,6 +236,17 @@ impl MetricPolicy {
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
+    ClipboardGet {
+        request_id: u64,
+    },
+    ClipboardPut {
+        request_id: u64,
+        data: String,
+    },
+    Files {
+        request: crate::files::Request,
+    },
+    FilesCancel,
     GitInspect {
         request_id: u64,
         query: crate::git_inspect::Query,
@@ -264,6 +278,7 @@ pub enum Command {
     },
     MemoryProcesses {},
     NativeEvents,
+    WindowsMetrics {},
     LinuxInspect {
         kind: LinuxTool,
     },
@@ -300,6 +315,14 @@ pub enum Command {
 #[derive(Debug, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
+    Clipboard {
+        request_id: u64,
+        value: &'static str,
+        data: Option<ClipboardPayload>,
+    },
+    Files {
+        response: crate::files::Response,
+    },
     GitReport {
         request_id: u64,
         text: String,
@@ -309,6 +332,9 @@ pub enum Event {
         text: String,
     },
     LinuxMetrics {
+        text: String,
+    },
+    WindowsMetrics {
         text: String,
     },
     Monitor {
@@ -431,12 +457,15 @@ fn offline(registry: &mut BTreeMap<u8, TerminalSpec>, command: Command) -> Resul
             }
             Ok(())
         }
-        Command::GitInspect { .. }
+        Command::ClipboardGet { .. }
+        | Command::ClipboardPut { .. }
+        | Command::GitInspect { .. }
         | Command::GitCancel { .. }
         | Command::ScreenPreview { .. }
         | Command::ScreenPreviewCancel { .. }
         | Command::SystemMonitor { .. }
         | Command::MetricHistory { .. }
+        | Command::WindowsMetrics { .. }
         | Command::LinuxInspect { .. }
         | Command::IdentifyHost
         | Command::HostInformation
@@ -445,6 +474,8 @@ fn offline(registry: &mut BTreeMap<u8, TerminalSpec>, command: Command) -> Resul
         | Command::TerminateProcess { .. }
         | Command::NativeProcesses { .. }
         | Command::MemoryProcesses { .. }
+        | Command::Files { .. }
+        | Command::FilesCancel
         | Command::InspectProcesses
         | Command::InspectDocker
         | Command::InspectPorts
@@ -497,9 +528,70 @@ struct ConnectionHistory {
 }
 #[derive(Default)]
 struct ObservedConnection {
+    since: std::sync::OnceLock<std::time::Instant>,
     connected: std::sync::atomic::AtomicBool,
     metrics: std::sync::Mutex<Option<Arc<zvyaz_transport::Metrics>>>,
 }
+static NEXT_SESSION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+struct AttemptLog {
+    session_id: u64,
+    generation: u64,
+    observed: Arc<ObservedConnection>,
+    reason: String,
+}
+
+impl Drop for AttemptLog {
+    fn drop(&mut self) {
+        use std::io::Write;
+        let transport = self
+            .observed
+            .metrics
+            .lock()
+            .ok()
+            .and_then(|m| {
+                m.as_ref()
+                    .map(|m| if m.snapshot().direct { "lan" } else { "relay" })
+            })
+            .unwrap_or("pending");
+        let _ = writeln!(
+            std::io::stderr(),
+            "{}",
+            serde_json::json!({
+                "event":"workspace_end","session_id":self.session_id,"generation":self.generation,
+                "transport":transport,"disconnect_reason":self.reason,
+                "lifetime_ms":self.observed.since.get().map(|t|t.elapsed().as_millis())
+            })
+        );
+    }
+}
+
+// Never interpolate raw SSH errors, addresses or terminal data.
+fn disconnect_reason(error: &anyhow::Error) -> String {
+    if let Some(failure) = error.downcast_ref::<zvyaz_transport::Failure>() {
+        return failure.to_string();
+    }
+    match error.to_string().as_str() {
+        "SSH channel renewal budget reached" | "SSH terminal renewal budget reached" => {
+            "local_channel_budget"
+        }
+        "SSH connection closed" => "ssh_closed",
+        "terminal channel failed or close timed out" => "terminal_channel",
+        "terminal input queue full; connection closed to avoid lost input" => "input_full",
+        "terminal resize queue full" => "resize_full",
+        "SSH key was not authorized on Mac" => "auth_rejected",
+        _ if matches!(
+            error.downcast_ref::<russh::Error>(),
+            Some(russh::Error::UnknownKey)
+        ) =>
+        {
+            "host_key"
+        }
+        _ => "workspace_error",
+    }
+    .into()
+}
+
 pub async fn run(
     request: Request,
     mut commands: mpsc::Receiver<Command>,
@@ -512,7 +604,9 @@ pub async fn run(
     }
     let mut registry = request.terminals.into_iter().map(|s| (s.id, s)).collect();
     let config = request.config;
-    let mut epoch = 0;
+    let session_id = NEXT_SESSION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let mut generation = 0;
+    let mut workers_state = WorkspaceState::default();
     let mut network_open = true;
     let mut attempt: u32 = 0;
     let mut history = ConnectionHistory {
@@ -541,10 +635,26 @@ pub async fn run(
             state(&events, "connecting").await?;
             let started = std::time::Instant::now();
             let observed = Arc::new(ObservedConnection::default());
+            generation += 1;
+            let mut log = AttemptLog {
+                session_id,
+                generation,
+                observed: observed.clone(),
+                reason: "local_cancel".into(),
+            };
             let result = tokio::select! {
-                result = active(&config, &mut registry, &mut commands, &events, &mut epoch, &history, observed.clone()) => Some(result),
+                result = active(&config, &mut registry, &mut commands, &events, &mut workers_state, &history, observed.clone()) => Some(result),
                 changed = network.changed(), if network_open => { if changed.is_err() { network_open = false; } None },
             };
+            retire_files(&mut workers_state.files).await;
+            log.reason = match &result {
+                None if !network_open => "observer_closed".into(),
+                None if *network.borrow() => "ios_path_changed".into(),
+                None => "ios_offline".into(),
+                Some(Ok(())) => "workspace_finished".into(),
+                Some(Err(e)) => disconnect_reason(e),
+            };
+            drop(log);
             if observed
                 .connected
                 .load(std::sync::atomic::Ordering::Relaxed)
@@ -603,6 +713,7 @@ pub async fn run(
         }
     };
     tokio::select! { biased; _ = stop.cancelled() => {}, _ = work => {} }
+    retire_files(&mut workers_state.files).await;
 }
 enum Input {
     Data(Vec<u8>),
@@ -614,12 +725,18 @@ struct Worker {
     commands: mpsc::Sender<Input>,
     stop: CancellationToken,
 }
+// Keep the worker reachable when a path change or shutdown drops active().
+#[derive(Default)]
+struct WorkspaceState {
+    next_epoch: u64,
+    files: Option<FilesWorker>,
+}
 async fn active(
     config: &ClientConfig,
     registry: &mut BTreeMap<u8, TerminalSpec>,
     commands: &mut mpsc::Receiver<Command>,
     events: &mpsc::Sender<Event>,
-    next_epoch: &mut u64,
+    workers_state: &mut WorkspaceState,
     history: &ConnectionHistory,
     observed: Arc<ObservedConnection>,
 ) -> Result<()> {
@@ -659,8 +776,12 @@ async fn active(
     // russh 0.65.4 removes its protocol-channel entry when close is queued,
     // before peer ACK; its read-half cannot be used to await that ACK. Bound
     // channel churn as well as concurrency, renewing the SSH socket after 8
-    // opens so retained library bookkeeping cannot accumulate indefinitely.
+    // potentially retained opens. Snapshot channels explicitly closed by
+    // the peer are removed by russh and do not consume this budget.
     let mut opened = registry.len();
+    let WorkspaceState { next_epoch, files } = workers_state;
+    let mut files_generation = 0u64;
+    let (files_output, mut files_events) = mpsc::channel::<crate::files::Response>(2);
     let mut monitoring = false;
     let mut git_stop: Option<(u64, CancellationToken)> = None;
     let mut screen_stop: Option<(u64, CancellationToken)> = None;
@@ -681,6 +802,7 @@ async fn active(
     observed
         .connected
         .store(true, std::sync::atomic::Ordering::Relaxed);
+    observed.since.get_or_init(std::time::Instant::now);
     *observed.metrics.lock().unwrap() = Some(session._transport.metrics_handle());
     let recovery_ms = history
         .recovering
@@ -694,6 +816,12 @@ async fn active(
     let mut health = tokio::time::interval(Duration::from_millis(250));
     loop {
         tokio::select! {
+            Some(response) = files_events.recv() => {
+                if files.is_none() || response.generation != files_generation { continue; }
+                let failed = response.error.is_some();
+                events.send(Event::Files { response }).await?;
+                if failed { opened -= retire_files(files).await; }
+            }
             _ = health.tick() => {
                 if let Some(failure) = session._transport.failure() { return Err(failure.into()); }
                 ensure!(!session.handle.is_closed(), "SSH connection closed");
@@ -713,9 +841,11 @@ async fn active(
             }
             Some(message) = incoming.recv() => {
                 let event = match message {
+                    Message::PeerClosed => { opened -= 1; continue; }
                     Message::Latency(value)=>{ssh_rtt_us=value;ping_pending=false;continue;},
                     Message::Event(event) => event,
                     Message::Done(id, epoch, result) => {
+                        if workers.get(&id).is_none_or(|w| w.epoch != epoch) { continue; }
                         workers.remove(&id);
                         if let Err(error) = result { events.send(Event::TerminalError {id, message: if error.downcast_ref::<tokio::time::error::Elapsed>().is_some() { "SSH channel operation timed out".into() } else { "SSH channel operation failed".into() }}).await?; bail!("terminal channel failed or close timed out"); }
                         events.send(Event::TerminalState {id, epoch, value: "closed".into()}).await?;
@@ -726,12 +856,12 @@ async fn active(
                     Event::Metrics {..} => metric_stop.is_some(),
                     Event::MetricsEnded {..} => {
                         let cancelled=metric_stop.take().is_some_and(|(stop,_)|stop.is_cancelled());
-                        if cancelled && let Some(policy)=desired_monitor && !monitoring && workers.len()<4 {metric_stop=Some(spawn_monitor(&mut tasks,session.clone(),output.clone(),policy,&mut opened)?);continue;}
+                        if cancelled && opened < 8 && let Some(policy)=desired_monitor && !monitoring && workers.len()+usize::from(files.is_some())<4 {metric_stop=Some(spawn_monitor(&mut tasks,session.clone(),output.clone(),policy,&mut opened)?);continue;}
                         true
                     },
                     Event::GitReport {request_id,..} if git_stop.as_ref().is_some_and(|(id,stop)|id==request_id && !stop.is_cancelled()) => {git_stop=None;monitoring=false;true},
                     Event::ScreenPreview {request_id,..} if screen_stop.as_ref().is_some_and(|(id,stop)|id==request_id && !stop.is_cancelled()) => {screen_stop=None;monitoring=false;true},
-                    Event::LinuxMetrics {..} | Event::HostPlatform {..} | Event::HostInformation {..} | Event::NativeEvents {..} | Event::MetricSeries {..} | Event::ProcessControl {..} | Event::NativeProcesses {..} | Event::MetricHistory {..} | Event::Processes {..} | Event::Docker {..} | Event::Ports {..} | Event::Monitor {..} => { monitoring = false; true },
+                    Event::Clipboard {..} | Event::WindowsMetrics {..} | Event::LinuxMetrics {..} | Event::HostPlatform {..} | Event::HostInformation {..} | Event::NativeEvents {..} | Event::MetricSeries {..} | Event::ProcessControl {..} | Event::NativeProcesses {..} | Event::MetricHistory {..} | Event::Processes {..} | Event::Docker {..} | Event::Ports {..} | Event::Monitor {..} => { monitoring = false; true },
                     Event::TerminalState {id, epoch, value} => {
                         if let Some(w) = workers.get_mut(id).filter(|w| w.epoch == *epoch && !w.stop.is_cancelled()) { w.ready = value == "connected"; true } else { false }
                     },
@@ -747,29 +877,82 @@ async fn active(
             command = commands.recv() => {
                 let Some(command) = command else { return Ok(()); };
                 match command {
+                    Command::ClipboardGet {request_id} | Command::ClipboardPut {request_id,..} => {
+                        if monitoring || opened>=8 || workers.len()+usize::from(metric_stop.is_some())+usize::from(files.is_some())>=4 {
+                            events.send(Event::Clipboard{request_id,value:"busy",data:None}).await?;
+                            continue;
+                        }
+                        let payload = match command {
+                            Command::ClipboardPut{data,..} => {
+                                let decoded=STANDARD.decode(data).ok().filter(|bytes|
+                                    !bytes.is_empty() && bytes.len()<=CLIPBOARD_LIMIT && !bytes.contains(&0) && std::str::from_utf8(bytes).is_ok());
+                                if decoded.is_none(){
+                                    events.send(Event::Clipboard{request_id,value:"failed",data:None}).await?;
+                                    continue;
+                                }
+                                decoded
+                            },
+                            _ => None,
+                        };
+                        monitoring=true;
+                        opened+=1;
+                        let session=session.clone();
+                        let output=output.clone();
+                        tasks.spawn(async move {
+                            let result=transfer_clipboard(&session,&output,payload).await;
+                            let (value,data)=match result {
+                                Ok(response)=>response,
+                                _=>("failed",None),
+                            };
+                            let _=output.send(Message::Event(Event::Clipboard{request_id,value,data})).await;
+                        });
+                    }
+                    Command::FilesCancel => { opened -= retire_files(files).await; },
+                    Command::Files { request } => {
+                        if !request.valid() {
+                            events.send(Event::Files { response: crate::files::Response::error(request.id,"invalid_request") }).await?;
+                            continue;
+                        }
+                        if files.as_ref().is_some_and(|worker|worker.task.is_finished()) { opened -= retire_files(files).await; }
+                        if files.is_none() {
+                            if monitoring || workers.len()+usize::from(metric_stop.is_some())>=4 || opened>=8 {
+                                events.send(Event::Files { response: crate::files::Response::error(request.id,"channel_busy") }).await?;
+                                continue;
+                            }
+                            opened+=1;
+                            let (tx,rx)=mpsc::channel(1);
+                            let stop=CancellationToken::new();
+                            files_generation+=1;
+                            let task=tokio::spawn(crate::files::run(session.clone(),rx,files_output.clone(),stop.clone(),files_generation));
+                            *files=Some(FilesWorker{commands:tx,stop,task});
+                        }
+                        let id=request.id;
+                        if files.as_ref().unwrap().commands.try_send(request).is_err() {
+                            events.send(Event::Files { response: crate::files::Response::error(id,"channel_busy") }).await?;
+                        }
+                    },
                     Command::SystemMonitor { enabled,mode } => {
                         if !enabled {desired_monitor=None;if let Some((stop,_))=&metric_stop {stop.cancel();}}
                         else {
                             let policy=MetricPolicy{mode,weak:session._transport.metrics().relay_rtt_us.is_some_and(|n|n>750000)};desired_monitor=Some(policy);
                             if let Some((_,sender))=&metric_stop {sender.send_replace(policy);}
-                            else if monitoring || workers.len()>=4 {events.send(Event::MetricsEnded{text:"Нужен свободный SSH-канал.".into()}).await?;}
+                            else if opened>=8 || monitoring || workers.len()+usize::from(files.is_some())>=4 {events.send(Event::MetricsEnded{text:"Нужен свободный SSH-канал.".into()}).await?;}
                             else {metric_stop=Some(spawn_monitor(&mut tasks,session.clone(),output.clone(),policy,&mut opened)?);}
                         }
                     },
                     Command::GitCancel {request_id} => {if git_stop.as_ref().is_some_and(|(id,_)|*id==request_id) {if let Some((_,stop))=git_stop.take(){stop.cancel();}monitoring=false;}},
                     Command::ScreenPreviewCancel {request_id} => {if screen_stop.as_ref().is_some_and(|(id,_)|*id==request_id) {if let Some((_,stop))=screen_stop.take(){stop.cancel();}monitoring=false;}},
-                    Command::GitInspect {..} | Command::ScreenPreview {..} | Command::LinuxInspect {..} | Command::IdentifyHost | Command::HostInformation | Command::NativeEvents | Command::MetricSeries {..} | Command::TerminateProcess {..} | Command::NativeProcesses { .. } | Command::MemoryProcesses { .. } | Command::Monitor | Command::InspectPorts | Command::InspectDocker | Command::InspectProcesses | Command::MetricHistory { .. } => {
-                        let native = match &command {Command::GitInspect{request_id,query}=>Some(NativeQuery::Git(*request_id,query.clone())),Command::ScreenPreview{request_id}=>Some(NativeQuery::ScreenPreview(*request_id)),Command::LinuxInspect{kind}=>Some(NativeQuery::Linux(*kind)),Command::IdentifyHost=>Some(NativeQuery::Platform),Command::HostInformation=>Some(NativeQuery::HostInformation),Command::NativeProcesses { after_pid }=>Some(NativeQuery::Processes(*after_pid)),Command::MemoryProcesses { .. }=>Some(NativeQuery::MemoryProcesses),Command::NativeEvents=>Some(NativeQuery::Events),Command::MetricSeries{range,metric}=>Some(NativeQuery::Series{range:*range,metric:metric.clone()}),Command::TerminateProcess{pid,start_time_us}=>Some(NativeQuery::Terminate{pid:*pid,start:*start_time_us}),_=>None};
+                    Command::WindowsMetrics { .. } | Command::GitInspect {..} | Command::ScreenPreview {..} | Command::LinuxInspect {..} | Command::IdentifyHost | Command::HostInformation | Command::NativeEvents | Command::MetricSeries {..} | Command::TerminateProcess {..} | Command::NativeProcesses { .. } | Command::MemoryProcesses { .. } | Command::Monitor | Command::InspectPorts | Command::InspectDocker | Command::InspectProcesses | Command::MetricHistory { .. } => {
+                        let native = match &command {Command::GitInspect{request_id,query}=>Some(NativeQuery::Git(*request_id,query.clone())),Command::ScreenPreview{request_id}=>Some(NativeQuery::ScreenPreview(*request_id)),Command::WindowsMetrics { .. }=>Some(NativeQuery::WindowsMetrics),Command::LinuxInspect{kind}=>Some(NativeQuery::Linux(*kind)),Command::IdentifyHost=>Some(NativeQuery::Platform),Command::HostInformation=>Some(NativeQuery::HostInformation),Command::NativeProcesses { after_pid }=>Some(NativeQuery::Processes(*after_pid)),Command::MemoryProcesses { .. }=>Some(NativeQuery::MemoryProcesses),Command::NativeEvents=>Some(NativeQuery::Events),Command::MetricSeries{range,metric}=>Some(NativeQuery::Series{range:*range,metric:metric.clone()}),Command::TerminateProcess{pid,start_time_us}=>Some(NativeQuery::Terminate{pid:*pid,start:*start_time_us}),_=>None};
                         if let Some(query)=&native&& query.command().is_err(){events.send(query.event("Некорректный запрос.".into())).await?;continue;}
                         let history = if let Command::MetricHistory { range } = command {Some(range)}else{None};
                         let ports = matches!(command, Command::InspectPorts);
                         let docker = matches!(command, Command::InspectDocker);
                         let processes = matches!(command, Command::InspectProcesses);
-                        if monitoring || workers.len() + usize::from(metric_stop.is_some()) >= 4 {
+                        if opened>=8 || monitoring || workers.len() + usize::from(metric_stop.is_some()) + usize::from(files.is_some()) >= 4 {
                             let text=if let Some(NativeQuery::Git(_,query))=&native {serde_json::json!({"version":1,"kind":query.kind,"error_code":"channel_busy"}).to_string()}else{"Освободите одну терминальную вкладку или дождитесь предыдущего запроса.".into()};
                             events.send(if let Some(query)=&native {query.event(text)} else if history.is_some() {Event::MetricHistory{text}} else if processes {Event::Processes{text}} else if docker {Event::Docker{text}} else if ports {Event::Ports{text}} else {Event::Monitor{text}}).await?;
                         } else {
-                            ensure!(opened < 8, "SSH channel renewal budget reached");
                             opened += 1;
                             monitoring = true;
                             let session = session.clone(); let output = output.clone();
@@ -777,7 +960,7 @@ async fn active(
                             if let Some(NativeQuery::ScreenPreview(id))=&native {screen_stop=Some((*id,screen_cancel.clone()));}
                             if let Some(NativeQuery::Git(id,_))=&native {git_stop=Some((*id,screen_cancel.clone()));}
                             tasks.spawn(async move {
-                                let result = if let Some(NativeQuery::Git(_,query))=&native {Ok(git_capture(&session,&screen_cancel,query).await)}else if matches!(native,Some(NativeQuery::ScreenPreview(_))) {Ok(screen_capture(&session,&screen_cancel).await)}else {tokio::time::timeout(Duration::from_secs(8), snapshot(&session, ports, docker, processes, history, native.clone())).await};
+                                let result = if let Some(NativeQuery::Git(_,query))=&native {Ok(git_capture(&session,&screen_cancel,&output,query).await)}else if matches!(native,Some(NativeQuery::ScreenPreview(_))) {Ok(screen_capture(&session,&screen_cancel,&output).await)}else {tokio::time::timeout(Duration::from_secs(8), snapshot(&session, &output, ports, docker, processes, history, native.clone())).await};
                                 if screen_cancel.is_cancelled(){return;}
                                 let text = match result { Ok(Ok(text)) => text, _ => if docker { "Docker Desktop недоступен, context desktop-linux отсутствует либо ответ превысил лимит. Проверьте Docker Desktop на Mac; конфигурация не изменена.".into() } else { "Запрос недоступен: проверьте поддержку инструмента и свободный SSH-канал.".into() } };
                                 let _ = output.send(Message::Event(if let Some(query)=&native {query.event(text)} else if history.is_some() {Event::MetricHistory{text}} else if processes {Event::Processes{text}} else if docker {Event::Docker{text}} else if ports {Event::Ports{text}} else {Event::Monitor{text}})).await;
@@ -786,7 +969,7 @@ async fn active(
                     },
                     Command::TerminalOpen { id, name, cols, rows } => {
                         let spec = TerminalSpec {id, name, cols, rows};
-                        if ((monitoring || metric_stop.is_some()) && workers.len() >= 3) || workers.contains_key(&id) || insert(registry, spec.clone()).is_err() {
+                        if (workers.len() + usize::from(monitoring) + usize::from(metric_stop.is_some()) + usize::from(files.is_some()) >= 4) || workers.contains_key(&id) || insert(registry, spec.clone()).is_err() {
                             events.send(Event::TerminalError {id, message: "Terminal slot busy, limit exceeded or invalid/duplicate tmux name".into()}).await?;
                         } else {
                             ensure!(opened < 8, "SSH terminal renewal budget reached");
@@ -814,7 +997,51 @@ async fn active(
         }
     }
 }
+// Retain the read half until the peer closes. Sending CLOSE first makes
+// russh remove its channel entry, so a local close is not an acknowledgement.
+pub(crate) async fn finish_channel(channel: &mut russh::Channel<russh::client::Msg>) -> bool {
+    let confirmed = tokio::time::timeout(Duration::from_secs(1), async {
+        channel.eof().await?;
+        while let Some(message) = channel.wait().await {
+            if matches!(message, ChannelMsg::Close) {
+                return anyhow::Ok(true);
+            }
+        }
+        Ok(false)
+    })
+    .await;
+    if matches!(confirmed, Ok(Ok(true))) {
+        return true;
+    }
+    let _ = tokio::time::timeout(Duration::from_secs(1), channel.close()).await;
+    false
+}
+
+async fn retire_files(files: &mut Option<FilesWorker>) -> usize {
+    let Some(worker) = files.as_mut() else {
+        return 0;
+    };
+    worker.stop.cancel();
+    // Borrow through await so an interrupted retirement can still be joined.
+    let confirmed = matches!((&mut worker.task).await, Ok(true));
+    *files = None;
+    usize::from(confirmed)
+}
+
+struct FilesWorker {
+    commands: mpsc::Sender<crate::files::Request>,
+    stop: CancellationToken,
+    task: tokio::task::JoinHandle<bool>,
+}
+impl Drop for FilesWorker {
+    fn drop(&mut self) {
+        self.stop.cancel();
+        // Drop the future immediately: no blocked SFTP transfer survives SSH loss.
+        self.task.abort();
+    }
+}
 enum Message {
+    PeerClosed,
     Latency(Option<u64>),
     Event(Event),
     Done(u8, u64, Result<()>),
@@ -926,7 +1153,8 @@ async fn terminal(
                         for chunk in data.chunks(16 * 1024) { output.send(Message::Event(Event::TerminalOutput {id: spec.id, epoch, data: STANDARD.encode(chunk)})).await?; }
                     },
                     Some(ChannelMsg::Failure) => return anyhow::Ok(true),
-                    Some(ChannelMsg::Close) | Some(ChannelMsg::Eof) | None => return Ok(false),
+                    Some(ChannelMsg::Close) => { output.send(Message::PeerClosed).await?; return Ok(false); },
+                    Some(ChannelMsg::Eof) | None => return Ok(false),
                     _ => {},
                 },
                 command = commands.recv(), if replies >= 2 => match command {
@@ -989,6 +1217,7 @@ async fn metric_stream(
         result = tokio::time::timeout(Duration::from_secs(8), open_command_channel(session)) => result??,
     };
     let mut line = Vec::with_capacity(4096);
+    let mut peer_closed = false;
     let mut decoder = orium_monitor::wire::Decoder::default();
     let work = async {
         let command = policy.borrow().command();
@@ -1011,7 +1240,8 @@ async fn metric_stream(
                                 tokio::select! { _=stop.cancelled()=>return Ok(()), result=output.send(Message::Event(Event::Metrics{text}))=>result?, }
                             } else {ensure!(line.len()<32*1024,"metric frame too large");line.push(*byte);}
                         }},
-                        ChannelMsg::Failure|ChannelMsg::Close|ChannelMsg::ExitStatus{..} => bail!("monitor ended"),
+                        ChannelMsg::Close => {peer_closed=true; bail!("monitor ended")},
+                        ChannelMsg::Failure|ChannelMsg::ExitStatus{..} => bail!("monitor ended"),
                         _=>{}
                     }
                 }
@@ -1020,14 +1250,86 @@ async fn metric_stream(
     };
     let result: Result<()> =
         tokio::select! { biased; _ = stop.cancelled() => Ok(()), result = work => result };
-    let _ = tokio::time::timeout(Duration::from_secs(1), channel.eof()).await;
-    let _ = tokio::time::timeout(Duration::from_secs(1), channel.close()).await;
+    if peer_closed || finish_channel(&mut channel).await {
+        output.send(Message::PeerClosed).await?;
+    }
     result
+}
+
+#[derive(Serialize)]
+#[serde(transparent)]
+pub struct ClipboardPayload(String);
+
+impl std::fmt::Debug for ClipboardPayload {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("[redacted]")
+    }
+}
+
+const CLIPBOARD_LIMIT: usize = 16 * 1024;
+
+// Text travels only on stdin/stdout of a dedicated exec channel. Never paste
+// into the PTY, interpolate text into a command or retry after a disconnect.
+async fn transfer_clipboard(
+    session: &Session,
+    output: &mpsc::Sender<Message>,
+    payload: Option<Vec<u8>>,
+) -> Result<(&'static str, Option<ClipboardPayload>)> {
+    let mut channel =
+        tokio::time::timeout(Duration::from_secs(4), open_command_channel(session)).await??;
+    let work = async {
+        let command = if payload.is_some() {
+            "LC_ALL=en_US.UTF-8 /usr/bin/pbcopy"
+        } else {
+            "LC_ALL=en_US.UTF-8 /usr/bin/pbpaste -Prefer txt"
+        };
+        channel.exec(true, command).await?;
+        if let Some(bytes) = &payload {
+            channel.data(bytes.as_slice()).await?;
+        }
+        channel.eof().await?;
+        let mut bytes = Vec::new();
+        let mut success = false;
+        while let Some(message) = channel.wait().await {
+            match message {
+                ChannelMsg::Data { data } => {
+                    ensure!(payload.is_none(), "unexpected clipboard output");
+                    if bytes.len() + data.len() > CLIPBOARD_LIMIT {
+                        return Ok(("too_large", None));
+                    }
+                    bytes.extend_from_slice(&data);
+                }
+                ChannelMsg::ExitStatus { exit_status } => success = exit_status == 0,
+                ChannelMsg::Failure => bail!("clipboard rejected"),
+                ChannelMsg::Close => {
+                    output.send(Message::PeerClosed).await?;
+                    ensure!(success, "clipboard unavailable");
+                    if payload.is_some() {
+                        return Ok(("sent", None));
+                    }
+                    if bytes.is_empty() {
+                        return Ok(("empty", None));
+                    }
+                    ensure!(!bytes.contains(&0), "invalid clipboard");
+                    std::str::from_utf8(&bytes)?;
+                    return Ok(("received", Some(ClipboardPayload(STANDARD.encode(bytes)))));
+                }
+                _ => {}
+            }
+        }
+        bail!("clipboard channel ended")
+    };
+    let result = tokio::time::timeout(Duration::from_secs(4), work).await;
+    if !matches!(result, Ok(Ok(("sent" | "received" | "empty", _)))) {
+        let _ = tokio::time::timeout(Duration::from_secs(1), channel.close()).await;
+    }
+    result?
 }
 
 async fn bounded_capture(
     session: &Session,
     stop: &CancellationToken,
+    output: &mpsc::Sender<Message>,
     command: String,
     limit: usize,
 ) -> Result<Vec<u8>> {
@@ -1062,7 +1364,10 @@ async fn bounded_capture(
                     success = true;
                 }
                 ChannelMsg::Failure => bail!("screen rejected"),
-                ChannelMsg::Close => break,
+                ChannelMsg::Close => {
+                    output.send(Message::PeerClosed).await?;
+                    break;
+                }
                 _ => {}
             }
         }
@@ -1075,10 +1380,15 @@ async fn bounded_capture(
     result
 }
 
-async fn screen_capture(session: &Session, stop: &CancellationToken) -> Result<String> {
+async fn screen_capture(
+    session: &Session,
+    stop: &CancellationToken,
+    output: &mpsc::Sender<Message>,
+) -> Result<String> {
     let bytes = bounded_capture(
         session,
         stop,
+        output,
         NativeQuery::ScreenPreview(1).command()?,
         48 * 1024,
     )
@@ -1088,18 +1398,25 @@ async fn screen_capture(session: &Session, stop: &CancellationToken) -> Result<S
 async fn git_capture(
     session: &Session,
     stop: &CancellationToken,
+    output: &mpsc::Sender<Message>,
     query: &crate::git_inspect::Query,
 ) -> Result<String> {
     let result = async {
-        let bytes = bounded_capture(session, stop, query.command()?, 48 * 1024).await?;
+        let bytes = bounded_capture(session, stop, output, query.command()?, 48 * 1024).await?;
         query.parse(&bytes)
     }
     .await;
     match result {Ok(text)=>Ok(text),Err(error)=>Ok(serde_json::json!({"version":1,"kind":query.kind,"error_code":if let Some(error)=error.downcast_ref::<crate::tool_failure::Failure>() {error.0}else if error.downcast_ref::<tokio::time::error::Elapsed>().is_some(){"timeout"}else{"query_rejected"}}).to_string())}
 }
 
+fn windows_metrics_command() -> &'static str {
+    // Fixed read-only operation over pinned SSH. No caller-supplied path or script.
+    r#"powershell.exe -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; $dirs=@(Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'ORIUM\versions') -Directory | Select-Object -First 65); if ($dirs.Count -gt 64) { exit 1 }; $p=$dirs | Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } | ForEach-Object { Get-Item -LiteralPath (Join-Path $_.FullName 'orium-host.exe') -ErrorAction SilentlyContinue } | Where-Object { -not $_.PSIsContainer -and -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1; if (-not $p) { exit 1 }; & $p.FullName monitor-snapshot; exit $LASTEXITCODE""#
+}
+
 async fn snapshot(
     session: &Session,
+    output: &mpsc::Sender<Message>,
     ports: bool,
     docker: bool,
     processes: bool,
@@ -1146,7 +1463,12 @@ async fn snapshot(
                 ensure!(exit_status == 0, "monitor failed");
                 success = true;
             }
-            ChannelMsg::Close => break,
+            ChannelMsg::Close => {
+                // Only an explicit peer close proves cleanup. Never refund
+                // on local timeout, EOF, cancellation, or a dropped reader.
+                output.send(Message::PeerClosed).await?;
+                break;
+            }
             _ => {}
         }
     }
@@ -1176,10 +1498,15 @@ async fn snapshot(
             ],
         )?;
     }
+    if matches!(native, Some(NativeQuery::WindowsMetrics)) {
+        let snapshot: orium_monitor::windows::Snapshot = serde_json::from_slice(&bytes)?;
+        snapshot.validate()?;
+    }
     if matches!(native, Some(NativeQuery::Platform)) {
         return Ok(match std::str::from_utf8(&bytes)?.trim() {
             "Darwin" => "macos",
             "Linux" => "linux",
+            "windows" => "windows",
             _ => "unknown",
         }
         .into());
@@ -1189,6 +1516,24 @@ async fn snapshot(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn windows_monitor_is_fixed_read_only_and_rejects_parameters() {
+        assert!(serde_json::from_str::<super::Command>(r#"{"type":"windows_metrics"}"#).is_ok());
+        assert!(
+            serde_json::from_str::<super::Command>(
+                r#"{"type":"windows_metrics","command":"arbitrary"}"#
+            )
+            .is_err()
+        );
+        let cmd = super::NativeQuery::WindowsMetrics.command().unwrap();
+        assert!(cmd.contains("monitor-snapshot"));
+        assert!(!cmd.contains("Invoke-Expression"));
+        assert!(!cmd.contains("Start-Service"));
+        assert!(matches!(
+            super::NativeQuery::WindowsMetrics.event("{}".into()),
+            super::Event::WindowsMetrics { .. }
+        ));
+    }
     #[test]
     fn memory_review_command_is_fixed_and_read_only() {
         assert!(serde_json::from_str::<super::Command>(r#"{"type":"memory_processes"}"#).is_ok());

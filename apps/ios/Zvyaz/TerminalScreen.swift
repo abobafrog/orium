@@ -37,17 +37,21 @@ struct TerminalScreen: View {
                     HStack(spacing: 6) {
                         ForEach(model.terminals, id: \.instance) { tab in
                             Button { model.selectTerminal(tab.id) } label: {
-                                Text(tab.definition.name).font(.subheadline.monospaced()).lineLimit(1).padding(.horizontal, 12).padding(.vertical, 10)
-                                    .foregroundStyle(model.selectedTerminal == tab.id ? ZColor.ink:ZColor.muted).background(model.selectedTerminal == tab.id ? ZColor.accent.opacity(0.12) : ZColor.canvas, in: RoundedRectangle(cornerRadius:12)).overlay(RoundedRectangle(cornerRadius:12).stroke(model.selectedTerminal == tab.id ? ZColor.accent.opacity(0.3):ZColor.line.opacity(0.5)))
+                                Text(tab.definition.name).font(.subheadline.monospaced()).lineLimit(1)
+                                    .padding(.horizontal, 12).frame(minHeight: 44)
+                                    .foregroundStyle(model.selectedTerminal == tab.id ? ZColor.ink : ZColor.muted)
+                                    .overlay(alignment: .bottom) {
+                                        if model.selectedTerminal == tab.id { Rectangle().fill(ZColor.accent).frame(height: 2) }
+                                    }
                             }.accessibilityIdentifier("terminal.tab.\(tab.id)").accessibilityAddTraits(model.selectedTerminal == tab.id ? .isSelected : [])
                         }
                     }
                 }
-                Button { name = ""; creating = true } label: { Image(systemName: "plus") }
+                Button { name = ""; creating = true } label: { Image(systemName: "plus").frame(width: 44, height: 44) }
                     .accessibilityLabel("Новая терминальная сессия").disabled(!model.canAddTerminal)
-                Button { closing = model.selectedSession } label: { Image(systemName: "xmark") }
+                Button { closing = model.selectedSession } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }
                     .accessibilityLabel("Закрыть вкладку терминала").disabled(model.selectedSession == nil || model.profile.tmux_session == nil)
-            }.buttonStyle(.borderless).padding(.horizontal, 12).padding(.vertical, 8).background(ZColor.surface)
+            }.buttonStyle(.borderless).padding(.horizontal, 10).background(ZColor.surface)
             if let error = model.error {
                 HStack { Text(error).font(.caption).textSelection(.enabled); Spacer(); Button { model.error = nil } label: { Image(systemName: "xmark.circle") }.accessibilityLabel("Скрыть ошибку терминала") }
                     .foregroundStyle(ZColor.muted).padding(10).background(ZColor.surface)
@@ -59,7 +63,7 @@ struct TerminalScreen: View {
                         .allowsHitTesting(model.selectedTerminal == tab.id)
                         .accessibilityHidden(model.selectedTerminal != tab.id)
                 }
-                if model.terminals.isEmpty { ZPage { ZEmpty(symbol: "terminal", title: "Нет открытых вкладок", detail: "Нажмите +, чтобы открыть tmux-сессию. Закрытые вкладки не завершают процессы на компьютере.") } }
+                if model.terminals.isEmpty { ZPage { ZEmpty(symbol: "terminal", title: "Нет открытых вкладок", detail: "Нажмите +, чтобы открыть вкладку.") } }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }.background(ZColor.canvas).foregroundStyle(ZColor.ink).navigationBarHidden(true)
         .toolbar(fullscreen ? .hidden : .visible, for: .tabBar)
@@ -68,11 +72,11 @@ struct TerminalScreen: View {
             TextField("Имя сессии", text: $name).textInputAutocapitalization(.never).autocorrectionDisabled()
             Button("Отмена", role: .cancel) {}
             Button("Открыть") { model.addTerminal(name: name.isEmpty ? "zvyaz_" + String(UUID().uuidString.prefix(8)).lowercased() : name) }
-        } message: { Text("До четырёх независимых вкладок. Латинские буквы, цифры, _ и -. Существующая tmux-сессия с этим именем будет подключена.") }
+        } message: { Text("Латинские буквы, цифры, _ и -. Чтобы продолжить работу, укажите прежнее имя.") }
         .alert("Закрыть вкладку?", isPresented: Binding(get: { closing != nil }, set: { if !$0 { closing = nil } })) {
             Button("Отмена", role: .cancel) { closing = nil }
             Button("Отсоединить", role: .destructive) { if let tab = closing { model.closeTerminal(tab) }; closing = nil }
-        } message: { Text("SSH-канал вкладки закроется. tmux и его процессы продолжат работать на компьютере; к ним можно вернуться по тому же имени.") }
+        } message: { Text("Программы продолжат работать на компьютере. Чтобы вернуться, откройте вкладку с тем же именем.") }
     }
 }
 
@@ -90,17 +94,14 @@ private struct TerminalSessionScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             if selected {
-            HStack(spacing: 10) {
-                Image(systemName: "terminal").foregroundStyle(ZColor.accent)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(model.displayName) · \(tab.definition.name)").font(.subheadline.monospaced().weight(.medium)).lineLimit(1)
-                    Text(tab.state == "closed" ? "Канал закрыт" : (model.terminalReady(tab) ? (model.profile.tmux_session == nil ? "SSH · shell" : "SSH · tmux") : model.statusLabel)).font(.caption).foregroundStyle(ZColor.muted)
-                }
-                Spacer()
-                Button { searching.toggle(); if !searching { query = ""; controls.search("") } } label: { Image(systemName: "magnifyingglass") }.accessibilityLabel("Поиск в терминале")
-                Button { settings = true } label: { Image(systemName: "textformat.size") }.accessibilityLabel("Настройки терминала")
-                Button { controls.dismissKeyboard(); fullscreen.toggle() } label: { Image(systemName: fullscreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }.accessibilityLabel(fullscreen ? "Выйти из полного экрана" : "Полный экран")
-            }.buttonStyle(.borderless).padding(16).background(ZColor.surface)
+            HStack(spacing: 0) {
+                Text(tab.state == "closed" ? "Вкладка отключена" : (model.terminalReady(tab) ? model.displayName : model.statusLabel))
+                    .font(.subheadline).foregroundStyle(ZColor.muted)
+                Spacer(minLength: 4)
+                Button { searching.toggle(); if !searching { query = ""; controls.search("") } } label: { Image(systemName: "magnifyingglass").dynamicTypeSize(...DynamicTypeSize.xxxLarge).frame(width: 44, height: 44) }.accessibilityLabel("Поиск в терминале")
+                Button { settings = true } label: { Image(systemName: "textformat.size").dynamicTypeSize(...DynamicTypeSize.xxxLarge).frame(width: 44, height: 44) }.accessibilityLabel("Настройки терминала")
+                Button { controls.dismissKeyboard(); fullscreen.toggle() } label: { Image(systemName: fullscreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right").dynamicTypeSize(...DynamicTypeSize.xxxLarge).frame(width: 44, height: 44) }.accessibilityLabel(fullscreen ? "Выйти из полного экрана" : "Полный экран")
+            }.buttonStyle(.borderless).padding(.horizontal, 12).background(ZColor.surface)
             }
             if selected && searching {
                 VStack(spacing: 8) {
@@ -118,14 +119,14 @@ private struct TerminalSessionScreen: View {
                         .id(model.terminalGeneration).padding(.horizontal, 4)
                 } else if selected {
                     ZPage {
-                        ZEmpty(symbol: "terminal", title: "Терминал готов к работе", detail: "Подключитесь к выбранному компьютеру. Здесь появится настоящая SSH-сессия; tmux сохранит процесс при временном обрыве связи.")
+                        ZEmpty(symbol: "terminal", title: "Терминал", detail: "Подключитесь во вкладке «Устройства», чтобы выполнять команды на компьютере.")
                     }.accessibilityIdentifier("terminal.empty")
                 }
                 if selected && model.active && !model.terminalReady(tab) {
                     VStack(spacing: 8) {
                         if tab.state != "closed" { ProgressView().tint(ZColor.accent) }
-                        Text(tab.state == "closed" ? "Канал закрыт" : model.statusLabel).font(.headline)
-                        Text(tab.error ?? (tab.state == "closed" ? "Отсоедините вкладку и откройте сессию по тому же имени, чтобы вернуться." : "Ввод приостановлен. Старые команды не будут отправлены повторно.")).font(.caption).multilineTextAlignment(.center)
+                        Text(tab.state == "closed" ? "Вкладка отключена" : model.statusLabel).font(.headline)
+                        Text(tab.error ?? (tab.state == "closed" ? "Откройте вкладку с тем же именем." : "Ввод временно недоступен.")).font(.caption).multilineTextAlignment(.center)
                     }.padding(20).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18)).padding(24)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -138,7 +139,6 @@ private struct TerminalSessionScreen: View {
                 Form {
                     Picker("Цветовая тема", selection: $paletteName) { ForEach(TerminalPalette.allCases) { Text($0.title).tag($0.rawValue) } }
                     Stepper("Размер шрифта: \(Int(fontSize))", value: $fontSize, in: 10...28, step: 1)
-                    Text("История вывода ограничена 1000 строками и не записывается на диск.").font(.footnote)
                 }.navigationTitle("Терминал").toolbar { Button("Готово") { settings = false } }
             }.presentationDetents([.medium, .large])
         }

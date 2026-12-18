@@ -51,7 +51,7 @@ private struct MacWorkspace: View {
         NavigationSplitView {
             VStack(alignment: .leading, spacing: 24) {
                 Text("ORIUM").font(.title2.bold()).tracking(4).padding(.horizontal, 18).padding(.top, 24)
-                List(MacSection.allCases, selection: $section) { item in Label(item.rawValue, systemImage: item.symbol).tag(item) }.listStyle(.sidebar)
+                List(MacSection.allCases, selection: $section) { item in Label(item.rawValue, systemImage: item.symbol).foregroundStyle(.primary).tag(item) }.listStyle(.sidebar)
                 Label(helper.running ? "Процесс работает" : "Доступ приостановлен", systemImage: helper.running ? "circle.fill" : "pause.circle")
                     .font(.caption).foregroundStyle(helper.running ? .green : .secondary).padding(18)
             }.navigationSplitViewColumnWidth(min: 185, ideal: 210, max: 250)
@@ -61,26 +61,17 @@ private struct MacWorkspace: View {
                     Text(section?.rawValue ?? "Обзор").font(.largeTitle.bold()).tracking(-0.7)
                     switch section ?? .overview {
                     case .overview:
-                        Text("Beyond distance.").font(.title2).foregroundStyle(.secondary)
                         card {
                             Label(Host.current().localizedName ?? "Этот Mac", systemImage: "laptopcomputer").font(.title2.weight(.semibold))
                             Text(ProcessInfo.processInfo.operatingSystemVersionString).font(.caption.monospaced()).foregroundStyle(.secondary)
                             Label(helper.running ? "Помощник запущен" : "Помощник остановлен", systemImage: helper.running ? "checkmark.shield" : "pause.circle").accessibilityIdentifier("helper.status")
-                            Text(helper.transportLabel).font(.body.monospaced()).accessibilityIdentifier("helper.transport")
-                            if let metrics=helper.telemetry {
-                                Text("Rust Helper · uptime \(metrics.uptime_seconds) с · попыток \(metrics.connection_attempts) · сбоев \(metrics.transport_errors)").font(.caption.monospaced())
-                                Text("Tokio tasks: \(metrics.active_tokio_tasks) · SSH ciphertext ↓ \(metrics.received_bytes) B / ↑ \(metrics.sent_bytes) B").font(.caption.monospaced())
-                                if let rtt=metrics.relay_rtt_us {Text("Mac → Relay WSS RTT: \(Double(rtt)/1000,specifier:"%.1f") мс").font(.caption)}
-                                if let queued=metrics.queued_send_bytes {Text("Send buffer: \(queued) / 65536 B").font(.caption)}
-                                if let queued=metrics.queued_receive_bytes {Text("Receive buffer: \(queued) / 65536 B").font(.caption)}
-                            }
-                            if let date = helper.statusDate { Text("Событие: \(date.formatted(date: .omitted, time: .standard))").font(.caption) }
+                            if helper.running { Text(helper.transportLabel).accessibilityIdentifier("helper.transport") }
                             Button(helper.running ? "Приостановить удалённый доступ" : "Запустить помощник") { if helper.running { helper.stop() } else { helper.start() } }.buttonStyle(.borderedProminent).controlSize(.large).accessibilityIdentifier("helper.toggle")
                         }
                         card {
                             Text("Защищённый маршрут").font(.headline)
                             Text("ORIUM  →  ORIUM Relay  →  ORIUM Host  →  SSH").font(.system(.body, design: .monospaced)).textSelection(.enabled)
-                            Text("Схема архитектуры. Статус транспорта поступает из Rust Helper. TCP-туннель не подтверждает SSH-аутентификацию пользователя; число SSH-терминалов helper не определяет; WSS RTT показан отдельно при получении Pong.").foregroundStyle(.secondary)
+                            Text("Подключитесь с iPhone. Статус входа по SSH виден на телефоне.").foregroundStyle(.secondary)
                         }
                     case .monitor:
                         HostMonitorView(monitor: monitor)
@@ -95,11 +86,19 @@ private struct MacWorkspace: View {
                         }
                     case .diagnostics:
                         card {
-                            Text("Наблюдаемое состояние").font(.headline)
-                            Text(helper.running ? "Дочерний процесс помощника запущен." : "Дочерний процесс помощника не запущен.")
+                            Text("Состояние подключения").font(.headline)
+                            Text(helper.running ? "Помощник запущен" : "Помощник остановлен")
                             if let error = helper.error { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
                             Text(helper.transportLabel).font(.body.monospaced())
-                            Text("Состояния pairing/forwarding/retry, WSS RTT, трафик и очереди поступают из Rust Helper. Подробные DNS/TLS stages и SSH user authentication здесь не подтверждаются. Терминал доступен на iPhone.").foregroundStyle(.secondary)
+                            if let metrics=helper.telemetry {
+                                Text("Время работы \(metrics.uptime_seconds) с · попыток \(metrics.connection_attempts) · ошибок \(metrics.transport_errors)").font(.caption.monospaced())
+                                Text("Задачи Tokio: \(metrics.active_tokio_tasks) · Трафик SSH ↓ \(metrics.received_bytes) B / ↑ \(metrics.sent_bytes) B").font(.caption.monospaced())
+                                if let rtt=metrics.relay_rtt_us {Text("Mac → Relay WSS RTT: \(Double(rtt)/1000,specifier:"%.1f") мс").font(.caption)}
+                                if let queued=metrics.queued_send_bytes {Text("Буфер отправки: \(queued) / 65536 B").font(.caption)}
+                                if let queued=metrics.queued_receive_bytes {Text("Буфер приёма: \(queued) / 65536 B").font(.caption)}
+                            }
+                            if let date = helper.statusDate { Text("Событие: \(date.formatted(date: .omitted, time: .standard))").font(.caption) }
+                            Text("Задержка до Relay измеряется по ответу Pong. Туннель не подтверждает вход по SSH. Статус входа и терминал доступны на iPhone.").foregroundStyle(.secondary)
                             Text("Happ и системная маршрутизация не изменяются. Новые публичные SSH/VNC-порты не создаются.").font(.caption)
                         }
                     case .settings:
@@ -129,16 +128,7 @@ private struct HelperPanel: View {
     @State private var confirmErase = false
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            HStack(spacing: 10) {
-                Image(systemName: "point.3.connected.trianglepath.dotted").foregroundStyle(Color.accentColor)
-                Text("ORIUM").font(.caption.weight(.bold)).tracking(3)
-                Spacer()
-                Text("ORIUM HOST").font(.caption2.monospaced()).foregroundStyle(.secondary)
-            }
-            VStack(alignment: .leading, spacing: 7) {
-                Text("Beyond distance.").font(.title.bold()).tracking(-0.5)
-                Text("Рабочая среда — рядом, даже когда вы далеко.").font(.callout).foregroundStyle(.secondary)
-            }
+            Text("Удалённый доступ").font(.title2.bold())
             HStack(spacing: 16) {
                 Image(systemName: "laptopcomputer").font(.system(size: 34, weight: .light)).foregroundStyle(Color.accentColor)
                 VStack(alignment: .leading, spacing: 5) {
@@ -152,7 +142,7 @@ private struct HelperPanel: View {
             Button(helper.running ? "Остановить помощник" : "Запустить помощник") {
                 if helper.running { helper.stop() } else { helper.start() }
             }.buttonStyle(.borderedProminent).controlSize(.large).accessibilityIdentifier("helper.toggle")
-            Text("Подключение и терминал открываются на iPhone. Индикатор выше показывает процесс помощника; состояние SSH видно на телефоне.")
+            Text("Статус входа по SSH проверяйте на iPhone.")
                 .font(.caption).foregroundStyle(.secondary)
             Divider()
             Button { helper.importConfiguration() } label: { Label("Импортировать профиль Mac…", systemImage: "square.and.arrow.down") }
@@ -204,11 +194,15 @@ final class HelperController: ObservableObject {
     private var deviceHelpers: [String: (HelperController, Date)] = [:]
     private var deviceExpiryTasks: [String: Task<Void, Never>] = [:]
     init(account: String = "relay") { accountName = account }
-    func attachDevice(route: String, expires: Date, data: Data? = nil) throws {
+    func stageDevice(route: String, data: Data) throws {
+        guard route.count == 32, activeRoute != route, deviceHelpers[route] == nil,
+              deviceHelpers.count < 3 else { throw ConfigError.invalid }
+        try HelperController(account: "relay-device-" + route).saveProfile(data)
+    }
+    func attachDevice(route: String, expires: Date) throws {
         guard expires > Date(), route.count == 32, activeRoute != route else { throw ConfigError.invalid }
         if deviceHelpers[route] != nil { return }
         let child = HelperController(account: "relay-device-" + route)
-        if let data { try child.saveProfile(data) }
         guard deviceHelpers.count < 3 else { throw ConfigError.invalid }
         deviceHelpers[route] = (child, expires)
         NotificationCenter.default.post(name:.oriumLANPermissionChanged,object:nil)
@@ -219,9 +213,20 @@ final class HelperController: ObservableObject {
         }
         if running { child.start() }
     }
-    func detachDevice(route:String) {
-        deviceExpiryTasks.removeValue(forKey:route)?.cancel()
-        if let (child,_)=deviceHelpers.removeValue(forKey:route) {child.erase()}
+    func retainVerifiedRoutes(_ routes: Set<String>) {
+        // A stopped Host may still cache child controllers. Never restart one
+        // just because it ran previously. Preserve credentials on read errors.
+        for route in Set(deviceHelpers.keys).subtracting(routes) {
+            deviceExpiryTasks.removeValue(forKey: route)?.cancel()
+            deviceHelpers.removeValue(forKey: route)?.0.stop()
+        }
+    }
+
+    @discardableResult func detachDevice(route: String) -> Bool {
+        guard route.count == 32, activeRoute != route else { return false }
+        deviceExpiryTasks.removeValue(forKey: route)?.cancel()
+        let child = deviceHelpers.removeValue(forKey: route)?.0 ?? HelperController(account: "relay-device-" + route)
+        return child.erase()
     }
     private func saveProfile(_ data: Data) throws {
         guard data.count <= 65536 else { throw ConfigError.invalid }
@@ -326,6 +331,14 @@ final class HelperController: ObservableObject {
         if let process, process.isRunning { process.terminate() }
         try? control?.close(); control = nil; process = nil; running = false
     }
-    func erase() { stop(); let result = SecItemDelete(keychainQuery as CFDictionary); if result != errSecSuccess && result != errSecItemNotFound { error = "Не удалось удалить настройки из Keychain." } }
+    @discardableResult func erase() -> Bool {
+        stop()
+        let result = SecItemDelete(keychainQuery as CFDictionary)
+        guard result == errSecSuccess || result == errSecItemNotFound else {
+            error = "Не удалось удалить настройки из Keychain."
+            return false
+        }
+        return true
+    }
     enum ConfigError: Error { case invalid; case keychain(OSStatus) }
 }

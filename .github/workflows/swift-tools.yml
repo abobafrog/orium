@@ -65,3 +65,10 @@ jobs:
           .build/policies/automatic
           swiftc -warnings-as-errors apps/macos/Sources/MonitorQuery.swift tests/monitor-query.swift -o .build/policies/monitor-query
           .build/policies/monitor-query
+
+      - name: Trusted devices and Windows snapshot policies
+        run: |
+          swiftc -warnings-as-errors apps/macos/Sources/PairingGrantPolicy.swift apps/macos/Sources/RegisteredDevice.swift tests/trusted-devices.swift -o .build/policies/trusted-devices
+          .build/policies/trusted-devices
+          swiftc -warnings-as-errors apps/ios/Zvyaz/WindowsMetrics.swift tests/windows-metrics.swift -o .build/policies/windows-metrics
+          .build/policies/windows-metrics

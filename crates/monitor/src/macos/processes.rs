@@ -264,7 +264,9 @@ mod tests {
             }
             n
         });
-        let result = inventory();
+        // The global inventory scans at most 1024 user processes. A new
+        // test PID can fall outside that window on a busy simulator host.
+        let result = page(std::process::id().saturating_sub(1));
         stop.store(true, std::sync::atomic::Ordering::Relaxed);
         let _ = busy.join();
         let result = result?;

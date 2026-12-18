@@ -67,6 +67,9 @@ pub async fn run_observed(
         "SSH target must be numeric loopback"
     );
     credentials.validate()?;
+    static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    let session_id = NEXT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let mut generation = 0u64;
     let mut attempt = 0;
     loop {
         if let Some(observation) = &observation {
@@ -74,9 +77,32 @@ pub async fn run_observed(
         }
         report(&status, Status::Connecting);
         let started = std::time::Instant::now();
+        generation += 1;
+        let mut connected = None;
         let result = tokio::select! {
-            _ = stop.cancelled() => { report(&status,Status::Stopped); return Ok(()); },
-            result = session(&credentials, ssh, &status,observation.as_ref()) => result,
+            _ = stop.cancelled() => None,
+            result = session(&credentials, ssh, &status,observation.as_ref(),&mut connected) => Some(result),
+        };
+        let reason = match &result {
+            None => "local_cancel".to_owned(),
+            Some(Ok(())) => "bridge_eof".to_owned(),
+            Some(Err(e)) => e
+                .downcast_ref::<zvyaz_transport::Failure>()
+                .map(ToString::to_string)
+                .unwrap_or_else(|| "bridge_error".into()),
+        };
+        use std::io::Write;
+        let _ = writeln!(
+            std::io::stderr(),
+            "{}",
+            serde_json::json!({
+                "event":"mac_bridge_end","session_id":session_id,"generation":generation,
+                "transport":"relay","disconnect_reason":reason,"lifetime_ms":connected.map(|t:std::time::Instant|t.elapsed().as_millis())
+            })
+        );
+        let Some(result) = result else {
+            report(&status, Status::Stopped);
+            return Ok(());
         };
         if let Some(observation) = &observation {
             observation.finish();
@@ -108,6 +134,7 @@ async fn session(
     ssh: SocketAddr,
     status: &Option<watch::Sender<Status>>,
     observation: Option<&std::sync::Arc<observation::Observation>>,
+    connected: &mut Option<std::time::Instant>,
 ) -> Result<()> {
     let mut relay = zvyaz_transport::connect(credentials, Role::Mac).await?;
     if let Some(observation) = observation {
@@ -117,6 +144,7 @@ async fn session(
     let mut local =
         tokio::time::timeout(std::time::Duration::from_secs(5), TcpStream::connect(ssh)).await??;
     local.set_nodelay(true)?;
+    *connected = Some(std::time::Instant::now());
     report(status, Status::Forwarding);
     let copied = tokio::io::copy_bidirectional(&mut relay.stream, &mut local).await;
     if let Some(failure) = relay.failure() {

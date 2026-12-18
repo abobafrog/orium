@@ -75,7 +75,7 @@ struct SystemMetricsPanel: View {
                     }
                     let values = samples.compactMap { $0.cpu?.total.busy }
                     if let min = values.min(), let max = values.max(), !values.isEmpty {
-                        Text("Окно: min \(min,specifier: "%.1f") · avg \(values.reduce(0,+)/Double(values.count),specifier: "%.1f") · max \(max,specifier: "%.1f") %").font(.caption)
+                        Text("Мин. \(min,specifier: "%.1f") · Сред. \(values.reduce(0,+)/Double(values.count),specifier: "%.1f") · Макс. \(max,specifier: "%.1f") %").font(.caption)
                     }
                     Chart(Array(cpu.cores.enumerated()), id: \.offset) { index, value in
                         BarMark(x: .value("Ядро",String(index+1)), y: .value("CPU %",value.busy))
@@ -87,36 +87,35 @@ struct SystemMetricsPanel: View {
                 if section=="overview",let memory=current.memory {
                     Button{section="memory"}label:{HStack(spacing:14){Image(systemName:"memorychip").font(.title2).foregroundStyle(.purple);VStack(alignment:.leading,spacing:5){Text("Память Mac").font(.headline);Text("RAM \(ByteCountFormatter.string(fromByteCount:Int64(clamping:memory.total_bytes),countStyle:.binary)) · подробности и графики").font(.caption).foregroundStyle(.secondary)};Spacer();Image(systemName:"chevron.right").font(.caption)}.padding(18).background(Color.purple.opacity(0.045),in:RoundedRectangle(cornerRadius:20))}.buttonStyle(.plain)
                 }
-                if let load = current.load_average, load.count == 3,section=="cpu" { Text("Load 1/5/15 мин: \(load.map { String(format: "%.2f",$0) }.joined(separator: " / "))").font(.caption.monospaced()) }
+                if let load = current.load_average, load.count == 3,section=="cpu" { Text("Нагрузка за 1/5/15 мин: \(load.map { String(format: "%.2f",$0) }.joined(separator: " / "))").font(.caption.monospaced()) }
                 if let disk = current.root_disk,section=="disk" { Divider(); Text("Корневой том").font(.headline); metric("Всего",disk.total_bytes);metric("Доступно аккаунту",disk.available_bytes) }
                 if let volumes = current.volumes,section=="disk" {
                     Divider(); Text("Локальные тома").font(.headline)
                     ForEach(volumes) {volume in
-                        Text("\(volume.mount) · \(volume.filesystem)\(volume.read_only ? " · read only" : "")").font(.caption.monospaced()).lineLimit(2)
+                        Text("\(volume.mount) · \(volume.filesystem)\(volume.read_only ? " · только чтение" : "")").font(.caption.monospaced()).lineLimit(2)
                         metric("Доступно",volume.available_bytes)
                     }
-                    Text("APFS-тома могут разделять контейнер: объёмы не суммируются. Статистика кэширована системой; SMART не подменяется данными ёмкости.").font(.caption).foregroundStyle(.secondary)
+                    Text("Тома могут использовать одно и то же место.").font(.caption).foregroundStyle(.secondary)
                 }
                 if let interfaces = current.network, !interfaces.isEmpty,section=="network" {
                     Divider(); Text("Сеть Mac").font(.headline)
                     Picker("Интерфейс",selection:$selectedInterface) {
                         Text("Выберите интерфейс").tag("")
-                        ForEach(interfaces) {item in Text("\(item.name) · \(item.up ? "up" : "down")").tag(item.id)}
+                        ForEach(interfaces) {item in Text("\(item.name) · \(item.up ? "активен" : "выключен")").tag(item.id)}
                     }
                     if let interface = interfaces.first(where:{$0.id == selectedInterface}) {
                         metric("Получено с запуска интерфейса",interface.received_bytes)
                         metric("Отправлено с запуска интерфейса",interface.sent_bytes)
-                        if let rate = interface.receive_bytes_per_second {Text("Входящий: \(rate/1024,specifier:"%.1f") KiB/s").font(.caption.monospaced())}
-                        if let rate = interface.send_bytes_per_second {Text("Исходящий: \(rate/1024,specifier:"%.1f") KiB/s").font(.caption.monospaced())}
+                        if let rate = interface.receive_bytes_per_second {Text("Входящий: \(rate/1024,specifier:"%.1f") КиБ/с").font(.caption.monospaced())}
+                        if let rate = interface.send_bytes_per_second {Text("Исходящий: \(rate/1024,specifier:"%.1f") КиБ/с").font(.caption.monospaced())}
                         Chart(samples) {point in
                             if let value = point.network?.first(where:{$0.id == selectedInterface}) {
-                                if let rate = value.receive_bytes_per_second {LineMark(x:.value("Время",point.date),y:.value("KiB/s",rate/1024)).foregroundStyle(by:.value("Направление","Входящий"))}
-                                if let rate = value.send_bytes_per_second {LineMark(x:.value("Время",point.date),y:.value("KiB/s",rate/1024)).foregroundStyle(by:.value("Направление","Исходящий"))}
+                                if let rate = value.receive_bytes_per_second {LineMark(x:.value("Время",point.date),y:.value("КиБ/с",rate/1024)).foregroundStyle(by:.value("Направление","Входящий"))}
+                                if let rate = value.send_bytes_per_second {LineMark(x:.value("Время",point.date),y:.value("КиБ/с",rate/1024)).foregroundStyle(by:.value("Направление","Исходящий"))}
                             }
                         }.frame(height:140)
-                        Text("Ошибки интерфейса: in \(interface.input_errors) · out \(interface.output_errors)").font(.caption)
+                        Text("Ошибки приёма: \(interface.input_errors) · отправки \(interface.output_errors)").font(.caption)
                     }
-                    Text("Физические и VPN-интерфейсы показаны отдельно: суммирование задвоило бы трафик. Это счётчики Mac, не трафик ORIUM и не задержка Relay. После сброса счётчика скорость временно недоступна.").font(.caption).foregroundStyle(.secondary)
                 }
                 if let battery = current.battery,section=="battery" {
                     Divider(); Text("Аккумулятор").font(.headline)
@@ -126,32 +125,31 @@ struct SystemMetricsPanel: View {
                     if let cycles=battery.cycle_count {Text("Циклов зарядки: \(cycles)")}
                     if let temperature=battery.temperature_c {Text("Температура источника \(temperature,specifier:"%.1f") °C")}
                     if let voltage=battery.voltage_mv {Text("Напряжение \(voltage) mV")}
-                    if let current=battery.current_ma {Text("Ток \(current) mA (знак как сообщает macOS)")}
+                    if let current=battery.current_ma {Text("Ток \(current) мА")}
                     if let health = battery.health {Text("Состояние источника: \(health)")}
-                    Text("Публичный IOPowerSources, обновление не чаще 30 секунд. Циклы и мощность не вычисляются без достоверного источника.").font(.caption).foregroundStyle(.secondary)
                 }
                 if let devices=current.disk_io,section=="disk" {
                     Divider();Text("Дисковая активность").font(.headline)
-                    if devices.isEmpty {Text("Публичный IOBlockStorageDriver не вернул устройства. Скорость не подменяется нулём.").font(.caption).foregroundStyle(.secondary)}
+                    if devices.isEmpty {Text("Нет данных об активности диска.").font(.caption).foregroundStyle(.secondary)}
                     ForEach(devices){device in
                         Text("IORegistry ID \(device.id) (текущая загрузка Mac)").font(.caption.monospaced())
-                        if let rate=device.read_bytes_per_second {Text("Чтение \(rate/1048576,specifier:"%.2f") MiB/s")}
-                        if let rate=device.write_bytes_per_second {Text("Запись \(rate/1048576,specifier:"%.2f") MiB/s")}
+                        if let rate=device.read_bytes_per_second {Text("Чтение \(rate/1048576,specifier:"%.2f") МиБ/с")}
+                        if let rate=device.write_bytes_per_second {Text("Запись \(rate/1048576,specifier:"%.2f") МиБ/с")}
                         if let bytes=device.read_bytes {metric("Накоплено чтения",bytes)}
                         if let bytes=device.written_bytes {metric("Накоплено записи",bytes)}
                         if let count=device.read_operations {Text("Операций чтения: \(count)").font(.caption)}
                         if let count=device.write_operations {Text("Операций записи: \(count)").font(.caption)}
                         Chart(samples){point in
                             if let value=point.disk_io?.first(where:{$0.id==device.id}) {
-                                if let rate=value.read_bytes_per_second {LineMark(x:.value("Время",point.date),y:.value("MiB/s",rate/1048576)).foregroundStyle(by:.value("I/O","Read"))}
-                                if let rate=value.write_bytes_per_second {LineMark(x:.value("Время",point.date),y:.value("MiB/s",rate/1048576)).foregroundStyle(by:.value("I/O","Write"))}
+                                if let rate=value.read_bytes_per_second {LineMark(x:.value("Время",point.date),y:.value("МиБ/с",rate/1048576)).foregroundStyle(by:.value("I/O","Read"))}
+                                if let rate=value.write_bytes_per_second {LineMark(x:.value("Время",point.date),y:.value("МиБ/с",rate/1048576)).foregroundStyle(by:.value("I/O","Write"))}
                             }
                         }.frame(height:120)
                     }
                 }
                 if let hub=current.hub_resources,section=="orium" {
                     Divider();Text("Единый сборщик").font(.headline)
-                    Text("Подписок \(hub.subscribers)/8 · собрано \(hub.sample_count) · uptime \(hub.uptime_ms/1000) с").font(.caption.monospaced())
+                    Text("Подписок \(hub.subscribers)/8 · собрано \(hub.sample_count) · время работы \(hub.uptime_ms/1000) с").font(.caption.monospaced())
                     Text("Очередь истории \(hub.pending_history_samples)/4 · SQLite: \(hub.storage_healthy ? "ошибок не зарегистрировано" : "ошибка записи") · правила: \(hub.rules_healthy ? "ошибок не зарегистрировано" : "ошибка конфигурации")").font(.caption)
                     if let size=hub.history_database_bytes {metric("SQLite на диске",size)}
                 }
@@ -159,19 +157,16 @@ struct SystemMetricsPanel: View {
                     Divider();Text("Ресурсы ORIUM Host").font(.headline)
                     if let gui=processes.gui {resource("Графическая оболочка macOS",gui)}
                     ForEach(processes.helpers,id:\.pid){helper in resource("Rust Helper",helper)}
-                    Text("RSS и Physical Footprint показаны раздельно; показатели процессов не суммируются. CPU: 100% на одно ядро.").font(.caption).foregroundStyle(.secondary)
                 }
                 if let own = current.collector_resources,section=="orium" {
                     Divider(); Text("Ресурсы сборщика ORIUM").font(.headline)
-                    Text("Отдельный процесс сборщика, PID \(own.pid). Не суммарное потребление Host/Helper/Relay.").font(.caption).foregroundStyle(.secondary)
                     metric("RSS",own.rss_bytes)
                     if let footprint = own.physical_footprint_bytes {metric("Physical Footprint",footprint)}
                     if let threads = own.threads {Text("Потоков: \(threads)").font(.caption)}
                     Text("Накопленное CPU-время: \(Double(own.cpu_time_ns)/1e9,specifier: "%.3f") с").font(.caption.monospaced())
                 }
-                Text("Температура CPU и SMART пока недоступны. Дисковая активность и параметры батареи показаны только при наличии системного источника.").font(.caption).foregroundStyle(.secondary)
                 if (section=="memory" && current.memory==nil) || (section=="network" && (current.network?.isEmpty ?? true)) || (section=="battery" && current.battery==nil) || (section=="disk" && current.root_disk==nil && current.disk_io==nil && current.volumes==nil) {Label("Этот источник пока не предоставил данные.",systemImage:"clock").font(.callout).foregroundStyle(.secondary)}
-            } else { Text("Ожидание реального замера Mac…").foregroundStyle(.secondary) }
+            } else { Text("Ожидание данных…").foregroundStyle(.secondary) }
         }
     }
     private func resource(_ title:String,_ value:SystemMetrics.Resources)->some View {
@@ -212,7 +207,6 @@ struct SystemHistoryChart: View {
                     Text("\(point.date.formatted()) · интервал \(point.resolution_seconds) с · \(point.samples) замеров").font(.caption)
                     if let cpu = point.cpu_percent {Text("CPU \(cpu,specifier:"%.1f") %").font(.caption.monospaced())}
                 }
-                Text("Усреднённые значения, до 128 точек. Пропуски не являются нулевой нагрузкой.").font(.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -252,24 +246,23 @@ struct ConnectionObservationPanel:View {
     let observation:ConnectionObservation?;let date:Date?;let live:Bool
     var body: some View {
         VStack(alignment:.leading,spacing:10) {
-            Text("Соединение / ORIUM Core").font(.headline)
+            Text("Подключение").font(.headline)
             if let value=observation {
-                Text(live ? "SSH проверен; транспорт активен" : "Сохранённое состояние, соединение не подтверждено").foregroundStyle(live ? .green : .secondary)
-                if let rtt=value.relay_rtt_us {Text("WSS RTT до Relay: \(Double(rtt)/1000,specifier:"%.1f") мс")}else{Text("WSS RTT: ожидание подтверждённого Pong")}
-                if let rtt=value.ssh_rtt_us {Text("SSH RTT до Mac: \(Double(rtt)/1000,specifier:"%.1f") мс")}else{Text("SSH RTT: пока недоступен")}
+                Text(live ? "Подключено" : "Сохранённое состояние, соединение не подтверждено").foregroundStyle(live ? .green : .secondary)
+                if let rtt=value.relay_rtt_us {Text("Задержка до сервера: \(Double(rtt)/1000,specifier:"%.1f") мс")}
+                if let rtt=value.ssh_rtt_us {Text("Задержка до Mac: \(Double(rtt)/1000,specifier:"%.1f") мс")}
                 Text("Восстановлений SSH: \(value.reconnects) · ошибок транспорта: \(value.network_errors)")
-                Text("Последнее подключение после потери: \(value.recovery_ms) мс · активных задач workspace: \(value.active_tasks)")
-                if let bytes=value.queued_send_bytes {Text("Send buffer: \(bytes)/65536 B")}
-                if let bytes=value.queued_receive_bytes {Text("Receive buffer: \(bytes)/65536 B")}
+                Text("Последнее подключение после потери: \(value.recovery_ms) мс · активных задач: \(value.active_tasks)")
+                if let bytes=value.queued_send_bytes {Text("Очередь отправки: \(bytes)/65536 B")}
+                if let bytes=value.queued_receive_bytes {Text("Очередь приёма: \(bytes)/65536 B")}
                 if let traffic=value.feature_traffic {
-                    Text("Терминал payload: ↑ \(traffic.terminal_sent_bytes) / ↓ \(traffic.terminal_received_bytes) B")
-                    Text("Мониторинг wire: ↓ \(traffic.monitoring_received_bytes) B · инструменты payload: ↓ \(traffic.tools_received_bytes) B")
-                    Text("Localhost payload: ↑ \(traffic.project_sent_bytes) / ↓ \(traffic.project_received_bytes) B · каналов \(traffic.project_channels)")
+                    Text("Терминал: ↑ \(traffic.terminal_sent_bytes) / ↓ \(traffic.terminal_received_bytes) B")
+                    Text("Мониторинг: ↓ \(traffic.monitoring_received_bytes) B · инструменты: ↓ \(traffic.tools_received_bytes) B")
+                    Text("Проекты: ↑ \(traffic.project_sent_bytes) / ↓ \(traffic.project_received_bytes) B · каналов \(traffic.project_channels)")
                 }
                 if let messages=value.input_queue_messages {Text("В очередях терминального ввода: \(messages) сообщений")}
-                Text("SSH ciphertext: ↓ \(value.received_bytes) B · ↑ \(value.sent_bytes) B")
+                Text("Зашифрованный трафик: ↓ \(value.received_bytes) B · ↑ \(value.sent_bytes) B")
                 if let date {Text("Обновлено: \(date.formatted(date:.omitted,time:.standard))")}
-                Text("Payload и ciphertext измеряются на разных слоях и не суммируются. Счётчики относятся к текущему запуску соединения, сохраняются при его автоматических reconnect. Bytes не включают TLS/TCP overhead и не являются расходом по тарифу оператора.").foregroundStyle(.secondary)
             }else{Text("Ожидание диагностики активного соединения.").foregroundStyle(.secondary)}
         }.font(.caption.monospaced())
     }
@@ -300,7 +293,6 @@ struct NativeMemoryPanel:View {
                 Button(action:onMemoryCleanup){Label("Освободить память",systemImage:"memorychip")}
                     .buttonStyle(.bordered).disabled(!live).accessibilityIdentifier("memory.cleanup")
             }
-            if memory.pressure==nil {Text("Система ещё не передала событие давления памяти. Состояние не оценивается по свободной RAM.").font(.caption2).foregroundStyle(.secondary)}
             VStack(alignment:.leading,spacing:12) {
                 HStack{Text("История этого подключения").font(.subheadline.weight(.semibold));Spacer();Image(systemName:"chart.xyaxis.line").foregroundStyle(.purple)}
                 Picker("Показатель памяти",selection:$metric){Text("Доступно ≈").tag("available");Text("Сжато").tag("compressed");Text("Swap").tag("swap")}.pickerStyle(.segmented)
@@ -331,7 +323,7 @@ struct NativeMemoryPanel:View {
                     row("Сжато в физической RAM",memory.compressed_bytes)
                     row("Очищаемая",memory.purgeable_bytes)
                     if let backed=memory.file_backed_bytes {row("Файловые страницы",backed)}
-                    Text("≈ Доступно: free + inactive, ограничено объёмом RAM. Занято на кольце — дополнение этой оценки. Это не точное значение Activity Monitor. Счётчики Mach могут пересекаться и не суммируются. Давление памяти — отдельное системное событие.").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                    Text("Доступная память указана приблизительно.").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
                 }.padding(.top,12)
             }.font(.caption).tint(.purple)
         }.padding(20).frame(maxWidth:.infinity,alignment:.leading)

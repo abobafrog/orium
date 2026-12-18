@@ -1,10 +1,46 @@
 import Foundation
+import UIKit
 import Combine
 import LocalAuthentication
 import Network
 import ZvyazFFI
 
+enum ConnectionNotice {
+    static func message(_ raw: String?) -> String {
+        switch raw ?? "" {
+        case "SSH channel operation timed out": return "Терминал не ответил вовремя."
+        case "SSH channel operation failed": return "Связь с терминалом прервалась."
+        case "Mac rejected PTY/tmux request; check tmux availability": return "Не удалось открыть терминал. Проверьте установку tmux на компьютере."
+        case "Terminal request rejected", "Terminal request rejected: check slot, size and unique tmux name",
+             "Terminal slot busy, limit exceeded or invalid/duplicate tmux name":
+            return "Проверьте имя вкладки и число открытых терминалов."
+        case "Input entered while disconnected was discarded; enter it again after connection":
+            return "Ввод не отправлен. Повторите после подключения."
+        case "Remote session closed": return "Компьютер завершил сеанс."
+        case "SSH connection ended; reconnecting named terminals": return "Соединение прервано."
+        case "Connection failed: verify relay, pinned host key and SSH authorization":
+            return "Проверьте доступ к компьютеру и его ключ."
+        case let text where text.hasPrefix("transport "):
+            let parts = text.components(separatedBy: ": ")
+            switch parts.last {
+            case "Timeout": return "Время ожидания истекло. Проверьте сеть."
+            case "Network": return parts.first == "transport Dns" ? "Не удалось найти сервер по имени." : "Сеть недоступна. Проверьте подключение."
+            case "Certificate": return "Не удалось проверить сертификат сервера."
+            case "Protocol": return "Сервер прислал неверный ответ."
+            case "Unauthorized": return "Сервер отказал в доступе. Проверьте настройки подключения."
+            case "Busy": return "Сервер занят. Попробуйте позже."
+            case "RateLimited": return "Слишком много попыток. Подождите немного."
+            case "Closed": return "Соединение закрыто."
+            default: if text.contains(": TlsAlert(") { return "Сервер отклонил защищённое соединение." }
+            }
+        default: break
+        }
+        return "Не удалось подключиться. Проверьте сеть и ORIUM Host."
+    }
+}
+
 struct CoreEvent: Decodable {
+    var response: RemoteFileResponse?
     var type: String
     var value: String?
     var data: String?
@@ -19,20 +55,86 @@ struct CoreEvent: Decodable {
 
 @MainActor
 final class ConnectionModel: ObservableObject {
+    let files = RemoteFilesController()
     let history:HistoryStore
     let deviceID:UUID
     @Published var displayName:String
     private let storagePrefix:String
     private var didLoad=false
+    private var generatingIdentity = false
+    private let writeClient: (Data, String) throws -> Void
     func scopedStorage(_ base:String)->String {storagePrefix+base}
     private func preference(_ base:String)->String {storagePrefix+base}
-    init(deviceID:UUID=UUID(),legacyStorage:Bool=true,displayName:String="Компьютер") {
+    init(deviceID:UUID=UUID(),legacyStorage:Bool=true,displayName:String="Компьютер", writeClient: @escaping (Data, String) throws -> Void = KeychainStore.save) {
+        self.writeClient = writeClient
         self.displayName=displayName
         self.deviceID=deviceID
         self.storagePrefix=legacyStorage ? "" : "device.\(deviceID.uuidString.lowercased())."
         self.history=HistoryStore(scope:legacyStorage ? nil : deviceID)
         self.automaticConnection=UserDefaults.standard.bool(forKey:storagePrefix+"connection.automatic")
         self.remembersDeviceAuthorization = UserDefaults.standard.object(forKey: storagePrefix+"connection.rememberAuthorization") as? Bool ?? true
+        files.send = { [weak self] command in self?.sendFiles(command) ?? false }
+    }
+    @Published private(set) var clipboardBusy = false
+    @Published private(set) var clipboardNotice: String?
+    private var clipboardRequest: UInt64 = 0
+    private var receivingClipboard = false
+    private var clipboardTimer: Task<Void, Never>?
+
+    func clearClipboardRequest() {
+        clipboardTimer?.cancel()
+        clipboardTimer = nil
+        clipboardRequest &+= 1
+        clipboardBusy = false
+        clipboardNotice = nil
+    }
+
+    func transferText(toMac text: String? = nil) {
+        guard connected, workspaceMode, hasNativeMacTools, !clipboardBusy else { return }
+        clearClipboardRequest()
+        receivingClipboard = text == nil
+        let requestID = clipboardRequest
+        var command: [String: Any] = ["type": receivingClipboard ? "clipboard_get" : "clipboard_put",
+                                      "request_id": requestID]
+        if let text {
+            guard !text.isEmpty, text.utf8.count <= 16384, !text.utf8.contains(0) else {
+                clipboardNotice = "Выберите обычный текст до 16 КБ."
+                return
+            }
+            command["data"] = Data(text.utf8).base64EncodedString()
+        }
+        guard sendFiles(command) else { clipboardNotice = "Повторите через несколько секунд."; return }
+        clipboardBusy = true
+        clipboardTimer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(12))
+            guard !Task.isCancelled, let self, self.clipboardRequest == requestID else { return }
+            self.clearClipboardRequest()
+            self.clipboardNotice = "Нет ответа от Mac."
+        }
+    }
+
+    private func finishClipboard(_ event: CoreEvent) {
+        guard connected, clipboardBusy, event.request_id == clipboardRequest else { return }
+        clearClipboardRequest()
+        switch event.value {
+        case "received" where receivingClipboard:
+            guard let encoded = event.data, let bytes = Data(base64Encoded: encoded),
+                  !bytes.isEmpty, bytes.count <= 16384, let text = String(data: bytes, encoding: .utf8),
+                  UIApplication.shared.applicationState == .active else { return }
+            UIPasteboard.general.setItems([[UIPasteboard.typeAutomatic: text]], options: [.localOnly: true])
+            clipboardNotice = "Скопировано на iPhone"
+        case "sent" where !receivingClipboard: clipboardNotice = "Скопировано на Mac"
+        case "empty": clipboardNotice = "На Mac нет скопированного текста."
+        case "too_large": clipboardNotice = "Выберите текст до 16 КБ."
+        case "busy": clipboardNotice = "Mac занят. Попробуйте чуть позже."
+        default: clipboardNotice = "Не удалось передать текст."
+        }
+    }
+
+    var filesAvailable: Bool { connected && workspaceMode }
+    func sendFiles(_ command: [String: Any]) -> Bool {
+        guard connected, workspaceMode, let data = try? JSONSerialization.data(withJSONObject: command) else { return false }
+        return data.withUnsafeBytes { bytes in zvyaz_send(handle, bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count) } == 0
     }
     var hostPlatform:HostPlatform {
         if !profile.host_fingerprint.isEmpty,profile.host_platform_pin==profile.host_fingerprint,let platform=HostPlatform(rawValue:profile.host_platform ?? "") {return platform}
@@ -129,7 +231,8 @@ final class ConnectionModel: ObservableObject {
     var requestedMonitorMode:String? {systemMonitorWanted ? systemMonitorMode : (homeMonitorWanted || fleetMonitorWanted) ? "home" : nil}
     private func reconcileMonitor() {
         guard connected,workspaceMode,(hasNativeMacTools || hasNativeLinuxMonitor) else{return}
-        submit(["type":"system_monitor","enabled":requestedMonitorMode != nil,"mode":requestedMonitorMode ?? "auto"])
+        let mode = resumePolicy.monitorMode(requestedMonitorMode)
+        submit(["type":"system_monitor","enabled":mode != nil,"mode":mode ?? "auto"])
     }
     func observeFleet(_ enabled:Bool) {fleetMonitorWanted=enabled;reconcileMonitor()}
     func observeHome(_ enabled:Bool) {homeMonitorWanted=enabled;reconcileMonitor()}
@@ -177,6 +280,14 @@ final class ConnectionModel: ObservableObject {
     func cancelScreenPreview() {
         if screenPreviewBusy {submit(["type":"screen_preview_cancel","request_id":screenPreviewRequest])}
         screenPreviewRequest &+= 1;screenPreviewBusy=false;screenPreviewFrame=nil;screenPreviewError=nil
+    }
+    @Published var windowsSamples:[WindowsMetrics]=[]
+    @Published var windowsMetricsBusy=false
+    @Published var windowsMetricsError:String?
+    func refreshWindowsMetrics() {
+        guard connected,workspaceMode,hostPlatform == .windows,!windowsMetricsBusy,!monitorBusy else{return}
+        windowsMetricsBusy=true
+        submit(["type":"windows_metrics"])
     }
     @Published var linuxSamples:[LinuxMetrics]=[]
     @Published var linuxMetricsBusy=false
@@ -229,21 +340,41 @@ final class ConnectionModel: ObservableObject {
             apply(resumePolicy.resumeAction(active: active, starting: starting))
         }
     }
-    private var hasConnectionProfile: Bool {
+    var hasConnectionProfile: Bool {
         !profile.private_key.isEmpty && (profile.direct_address != nil || (!profile.relay.route.isEmpty && !profile.relay.token.isEmpty)) && !profile.username.isEmpty && !profile.host_fingerprint.isEmpty
     }
     private func pauseAutomaticConnection() { UserDefaults.standard.set(true, forKey: preference("connection.autoPaused")) }
     var selectedSession: TerminalSession? { terminals.first { $0.id == selectedTerminal } }
     var canAddTerminal: Bool { profile.tmux_session != nil && terminals.count + closingTerminals.count < 4 }
+    private func layout(for candidate: ClientProfile) throws -> TerminalLayout? {
+        guard candidate.tmux_session != nil,
+              let data = try KeychainStore.load(account: scopedStorage("terminal-layout")),
+              let layout = try? JSONDecoder().decode(TerminalLayout.self, from: data),
+              layout.valid, layout.matches(candidate) else { return nil }
+        return layout
+    }
+
+    private func applyLayout(_ layout: TerminalLayout?) {
+        let fallback = TerminalDefinition(id: 0, name: profile.tmux_session ?? "Shell")
+        terminals = (layout?.terminals ?? [fallback]).map(TerminalSession.init)
+        selectedTerminal = layout?.selected ?? 0
+    }
+
     private func restoreTerminals() throws {
-        if let data = try KeychainStore.load(account: scopedStorage("terminal-layout")),
-           let saved = try? JSONDecoder().decode(TerminalLayout.self, from: data), saved.valid, saved.matches(profile) {
-            terminals = saved.terminals.map(TerminalSession.init); selectedTerminal = saved.selected
-        } else {
-            terminals = [TerminalSession(TerminalDefinition(id: 0, name: profile.tmux_session ?? "Shell"))]
-            selectedTerminal = 0
-        }
-        if profile.tmux_session == nil { terminals = [TerminalSession(TerminalDefinition(id:0,name:"Shell"))]; selectedTerminal = 0 }
+        applyLayout(try layout(for: profile))
+    }
+
+    private func persist(_ candidate: ClientProfile, key: String) throws {
+        try writeClient(StoredProfile(profile: candidate, publicKey: key).encoded(), scopedStorage("client"))
+    }
+
+    private func commitProfile(_ candidate: ClientProfile, key: String) throws {
+        let saved = try layout(for: candidate)
+        try persist(candidate, key: key)
+        profile = candidate
+        publicKey = key
+        applyLayout(saved)
+        error = nil
     }
     private func saveTerminals() -> Bool {
         do {
@@ -284,7 +415,27 @@ final class ConnectionModel: ObservableObject {
     private var starting = false
     private let pathMonitor = NWPathMonitor()
     private var monitoring = false
-    private var observedPath = false
+    #if DEBUG
+    private var debugConnectedAt: TimeInterval?
+    private func logNetwork(_ state: String, sample: ConnectionObservation? = nil) {
+        let age = debugConnectedAt.map { Int((ProcessInfo.processInfo.systemUptime - $0) * 1000) } ?? 0
+        let transport = sample?.direct.map { $0 ? "lan" : "relay" } ?? "pending"
+        var fields: [String: Any] = ["event": "ios_network", "session_id": handle,
+            "generation": connectionEpoch, "transport": transport, "state": state,
+            "lifetime_ms": age]
+        if let sample {
+            fields["tasks"] = sample.active_tasks
+            fields["reconnects"] = sample.reconnects
+            fields["monitor_bytes"] = sample.feature_traffic?.monitoring_received_bytes
+            fields["terminal_bytes"] = sample.feature_traffic?.terminal_received_bytes
+        }
+        if let data = try? JSONSerialization.data(withJSONObject: fields) {
+            print(String(decoding: data, as: UTF8.self))
+        }
+    }
+    #endif
+    private var observedPath: SessionPath?
+    private var deliveredPath: SessionPath?
     private var monitoringTask: Task<Void, Never>?
     private var pathTask: Task<Void, Never>?
     private var authenticationContext: LAContext?
@@ -301,40 +452,44 @@ final class ConnectionModel: ObservableObject {
         guard !didLoad else {return};didLoad=true
         if !monitoring {
             monitoring = true
-            let (updates, continuation) = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingNewest(1))
+            let (updates, continuation) = AsyncStream<SessionPath>.makeStream(bufferingPolicy: .bufferingNewest(1))
             pathMonitor.pathUpdateHandler = { path in
-                continuation.yield(path.status == .satisfied)
+                continuation.yield(SessionPath(available: path.status == .satisfied,
+                    wifi: path.usesInterfaceType(.wifi), cellular: path.usesInterfaceType(.cellular),
+                    wired: path.usesInterfaceType(.wiredEthernet)))
             }
             monitoringTask = Task { [weak self] in
-                for await available in updates {
+                for await snapshot in updates {
                     guard !Task.isCancelled else { return }
-                    self?.pathUpdated(available: available)
+                    self?.pathUpdated(snapshot)
                 }
             }
             pathMonitor.start(queue: DispatchQueue(label: "app.zvyaz.network-observer"))
         }
         do {
-            if let data = try KeychainStore.load(account: scopedStorage("client")) { profile = try JSONDecoder().decode(ClientProfile.self, from: data) }
-            if let data = try KeychainStore.load(account: scopedStorage("identity")) {
-                let identity = try JSONDecoder().decode(DeviceIdentity.self, from: data)
-                publicKey = identity.private_key == profile.private_key ? identity.public_key : ""
+            if let data = try KeychainStore.load(account: scopedStorage("client")) {
+                let saved = try StoredProfile.decode(data) {
+                    try KeychainStore.load(account: scopedStorage("identity"))
+                }
+                profile = saved.profile
+                publicKey = saved.publicKey
             }
             try restoreTerminals()
             if allowAutomaticStartup && autoPolicy.startup(enabled: automaticConnection, paused: UserDefaults.standard.bool(forKey: preference("connection.autoPaused")), configured: hasConnectionProfile) { resumePolicy.requestConnection() }
         } catch { self.error = "Не удалось прочитать профиль из Keychain." }
     }
     func save() {
-        do { try KeychainStore.save(JSONEncoder().encode(profile), account: scopedStorage("client")); if !active { try restoreTerminals() }; error = nil }
+        do {
+            if active { try persist(profile, key: publicKey); error = nil }
+            else { try commitProfile(profile, key: publicKey) }
+        }
         catch { self.error = "Не удалось сохранить профиль в Keychain." }
     }
     func importProfile(_ data: Data) {
         guard !active, !starting else { error = "Сначала отключитесь от компьютера."; return }
         do {
             let imported = try ProfileImport.decode(data, localPrivateKey: profile.private_key)
-            try KeychainStore.save(JSONEncoder().encode(imported), account: scopedStorage("client"))
-            // Keep the locally generated public identity when the key is kept.
-            if imported.private_key != profile.private_key { publicKey = "" }
-            profile = imported; try restoreTerminals(); error = nil
+            try commitProfile(imported, key: imported.private_key == profile.private_key ? publicKey : "")
         } catch ProfileImport.Failure.createDeviceKeyFirst {
             error = "Сначала нажмите «Создать ключ устройства», затем повторите импорт. Приватный ключ останется на iPhone."
         } catch ProfileImport.Failure.unsupportedVersion {
@@ -344,22 +499,26 @@ final class ConnectionModel: ObservableObject {
     func reusePhoneIdentity(identityAccount:String="identity",profileAccount:String="client") {
         guard !active,!starting,profile.private_key.isEmpty,scopedStorage("identity") != identityAccount else {return}
         do {
-            guard let identityData=try KeychainStore.load(account:identityAccount),identityData.count<=32768,
-                  let profileData=try KeychainStore.load(account:profileAccount),profileData.count<=65536 else {throw ProfileImport.Failure.invalid}
-            let identity=try JSONDecoder().decode(DeviceIdentity.self,from:identityData)
-            let source=try JSONDecoder().decode(ClientProfile.self,from:profileData)
-            guard !identity.private_key.isEmpty,identity.private_key.utf8.count<=16384,identity.private_key==source.private_key,
-                  identity.public_key.hasPrefix("ssh-ed25519 ") else {throw ProfileImport.Failure.invalid}
-            var updated=profile;updated.private_key=identity.private_key
-            // Never mutate the source account or export this material to a file.
-            if let existing=try KeychainStore.load(account:scopedStorage("identity")) {
-                guard existing==identityData else {throw ProfileImport.Failure.invalid}
-            }else{try KeychainStore.save(identityData,account:scopedStorage("identity"))}
-            try KeychainStore.save(JSONEncoder().encode(updated),account:scopedStorage("client"))
-            profile=updated;publicKey=identity.public_key;error=nil
+            guard let data = try KeychainStore.load(account: profileAccount), data.count <= 131072 else {
+                throw ProfileImport.Failure.invalid
+            }
+            let source = try StoredProfile.decode(data) { try KeychainStore.load(account: identityAccount) }
+            guard !source.profile.private_key.isEmpty, source.profile.private_key.utf8.count <= 16384,
+                  source.publicKey.hasPrefix("ssh-ed25519 ") else { throw ProfileImport.Failure.invalid }
+            if let bytes = try KeychainStore.load(account: scopedStorage("identity")) {
+                let legacy = try JSONDecoder().decode(DeviceIdentity.self, from: bytes)
+                guard legacy.private_key == source.profile.private_key else { throw ProfileImport.Failure.invalid }
+            }
+            var updated = profile
+            updated.private_key = source.profile.private_key
+            try commitProfile(updated, key: source.publicKey)
         }catch{self.error="Не удалось использовать сохранённый ключ iPhone. Исходный профиль не изменён."}
     }
     func generateIdentity() async {
+        guard !active, !starting, !generatingIdentity else { return }
+        generatingIdentity = true
+        defer { generatingIdentity = false }
+        let scope = authorizationScope
         let data: Data? = await Task.detached {
             var bytes = [UInt8](repeating: 0, count: 65536)
             defer { _ = bytes.withUnsafeMutableBytes { $0.initializeMemory(as: UInt8.self, repeating: 0) } }
@@ -367,35 +526,91 @@ final class ConnectionModel: ObservableObject {
             let count = zvyaz_generate_identity(&bytes, capacity)
             return count > 0 ? Data(bytes.prefix(Int(count))) : nil
         }.value
+        guard !active, !starting, authorizationScope == scope, !Task.isCancelled else { return }
         guard let data else { error = "Не удалось создать ключ устройства."; return }
         do {
             let identity = try JSONDecoder().decode(DeviceIdentity.self, from: data)
-            try KeychainStore.save(data, account: scopedStorage("identity"))
-            profile.private_key = identity.private_key; publicKey = identity.public_key; save()
+            var candidate = profile
+            candidate.private_key = identity.private_key
+            try commitProfile(candidate, key: identity.public_key)
         } catch { self.error = "Не удалось сохранить новый ключ." }
     }
-    deinit { pathMonitor.cancel(); monitoringTask?.cancel(); pathTask?.cancel() }
+    deinit { clipboardTimer?.cancel(); pathMonitor.cancel(); monitoringTask?.cancel(); pathTask?.cancel() }
+
+    private var canKeepSession: Bool {
+        resumePolicy.canKeepSession(active: active, approved:
+            remembersDeviceAuthorization && deviceAuthorization.allows(authorizationScope))
+    }
 
     func setForeground(_ value: Bool) {
+        guard resumePolicy.foreground != value else { return }
+        // ContinuousClock counts sleep. Check before allowing input or resuming
+        // the existing handle, even if iOS suspended every task while locked.
+        if value, active, !canKeepSession { disconnect(keepResume: true) }
         let action = resumePolicy.foregroundChanged(value, active: active, starting: starting)
-        if !value { disconnect(keepResume: true) }
-        else { apply(action) }
+        if !value {
+            guard canKeepSession else { disconnect(keepResume: true); return }
+            pathTask?.cancel(); pathTask = nil
+            // Preserve a subscribed channel across scene changes. The view's
+            // onDisappear still releases it when the user navigates away.
+            if requestedMonitorMode != nil { reconcileMonitor() }
+            clearClipboardRequest()
+            files.cancel(message: files.busy ? "Передача остановлена." : nil)
+            cancelGit(clear: true)
+            cancelScreenPreview()
+            for tab in terminals {
+                tab.controls.pendingPaste = nil
+                tab.controls.resetModifiers()
+            }
+            #if DEBUG
+            logNetwork("background_retained", sample: connectionObservation)
+            #endif
+            return
+        }
+        if active {
+            #if DEBUG
+            logNetwork("foreground_retained", sample: connectionObservation)
+            #endif
+            if requestedMonitorMode != nil { reconcileMonitor() }
+            // A path notification may have been coalesced during suspension.
+            if let path = observedPath, path.requiresNotification(after: deliveredPath) {
+                apply(.notifyCore(path.available))
+            }
+        } else {
+            apply(action)
+        }
     }
-    private func pathUpdated(available: Bool) {
-        let changed = observedPath
-        observedPath = true
-        apply(resumePolicy.pathChanged(available: available, changed: changed, active: active, starting: starting))
+
+    private func pollSession() {
+        if !resumePolicy.foreground && !canKeepSession {
+            disconnect(keepResume: true)
+            return
+        }
+        drain()
+    }
+    private func pathUpdated(_ path: SessionPath) {
+        guard observedPath != path else { return }
+        observedPath = path
+        if deliveredPath == nil && path.available { deliveredPath = path }
+        let changed = path.requiresNotification(after: deliveredPath)
+        let action = resumePolicy.pathChanged(available: path.available, changed: changed,
+                                              active: active, starting: starting)
+        if active && !changed { pathTask?.cancel(); pathTask = nil; return }
+        apply(action)
     }
     private func apply(_ action: ForegroundResumePolicy.Action) {
         guard action != .none else { return }
         pathTask?.cancel()
+        let expectedHandle = handle
         pathTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(750))
             guard let self, !Task.isCancelled, self.resumePolicy.foreground,
-                  self.resumePolicy.wantsConnection else { return }
+                  self.resumePolicy.wantsConnection, self.handle == expectedHandle else { return }
             self.pathTask = nil
-            if self.active {
-                _ = zvyaz_network_changed(self.handle, self.resumePolicy.networkAvailable ? 1 : 0)
+            if case .notifyCore = action, self.active, let path = self.observedPath {
+                if zvyaz_network_changed(self.handle, path.available ? 1 : 0) == 0 {
+                    self.deliveredPath = path
+                }
             } else if self.resumePolicy.resumeAction(active: false, starting: self.starting) == .resumeAuthentication {
                 await self.beginConnection()
             }
@@ -425,6 +640,7 @@ final class ConnectionModel: ObservableObject {
         portText = ""; portDate = nil
         cancelGit(clear:true)
         cancelScreenPreview()
+        windowsSamples=[];windowsMetricsBusy=false;windowsMetricsError=nil
         linuxSamples=[];linuxMetricsBusy=false;linuxMetricsError=nil
         monitorText = ""; monitorDate = nil; monitorBusy = false
         connectionObservation=nil;connectionObservationDate=nil
@@ -468,6 +684,7 @@ final class ConnectionModel: ObservableObject {
                 error = "Проверьте адрес WSS, route, token, имя пользователя, SHA256 host key и ключ устройства."
                 resumePolicy.stop(); return
             }
+            deliveredPath = observedPath
             if !resumePolicy.networkAvailable { _ = zvyaz_network_changed(handle, 0) }
             status = "connecting"; error = nil; tunnels = [:]
             terminals.forEach { $0.reset() }; closingTerminals = []
@@ -475,7 +692,7 @@ final class ConnectionModel: ObservableObject {
             polling = Task { [weak self] in
                 while !Task.isCancelled {
                     guard self?.active == true else { return }
-                    self?.drain()
+                    self?.pollSession()
                     try? await Task.sleep(for: .milliseconds(20))
                 }
             }
@@ -494,18 +711,25 @@ final class ConnectionModel: ObservableObject {
             guard count > 0 else { break }
             guard let event = try? JSONDecoder().decode(CoreEvent.self, from: Data(buffer.prefix(Int(count)))) else { continue }
             switch event.type {
+            case "files": if let response = event.response { files.receive(response) }
             case "host_platform":
                 if let value=event.text,let platform=HostPlatform(rawValue:value),platform != .unknown {
                     profile.host_platform=platform.rawValue;profile.host_platform_pin=profile.host_fingerprint
-                    do {try KeychainStore.save(JSONEncoder().encode(profile),account:scopedStorage("client"))}catch{}
+                    do {try persist(profile,key:publicKey)}catch{}
                     reconcileMonitor()
                 }
             case "host_information":
                 hostInformationBusy=false
                 if let text=event.text,let info=HostInformation.parse(text) {hostInformation=info;hostInformationDate=Date();hostInformationError=nil}
                 else {hostInformationError="Сведения недоступны. Обновите компонент ORIUM Host или освободите SSH-канал."}
+            case "clipboard": finishClipboard(event)
             case "connectivity":
-                if let value=try? JSONDecoder().decode(ConnectionObservation.self,from:Data(buffer.prefix(Int(count)))) {connectionObservation=value;connectionObservationDate=Date()}
+                if let value=try? JSONDecoder().decode(ConnectionObservation.self,from:Data(buffer.prefix(Int(count)))) {
+                    connectionObservation=value;connectionObservationDate=Date()
+                    #if DEBUG
+                    logNetwork("sample", sample: value)
+                    #endif
+                }
             case "process_control":
                 nativeProcessBusy=false
                 if let text=event.text,let data=text.data(using:.utf8),let result=try? JSONSerialization.jsonObject(with:data) as? [String:Any],result["success"] as? Bool == true {processControlMessage="SIGTERM отправлен подтверждённому экземпляру процесса. Обновите список."}
@@ -517,15 +741,15 @@ final class ConnectionModel: ObservableObject {
             case "metric_series":
                 metricSeriesBusy=false
                 if let text=event.text,let data=text.data(using:.utf8),let points=try? JSONDecoder().decode([NumericSeriesPoint].self,from:data),points.count<=128,points.allSatisfy(\.valid) {metricSeries=points;metricSeriesError=nil}
-                else {metricSeriesError="История недоступна. Включите запись в Host и освободите SSH-канал."}
+                else {metricSeriesError="Включите запись истории в ORIUM Host."}
             case "native_processes":
                 nativeProcessBusy = false
                 if let text = event.text, let data = text.data(using:.utf8), let value = try? JSONDecoder().decode(NativeProcessInventory.self,from:data), value.version == 1, value.processes.count <= 128 {nativeProcesses = value;nativeProcessError = nil}
-                else {nativeProcessError = "Нативный список недоступен. Обновите компонент ORIUM Host и освободите SSH-канал."}
+                else {nativeProcessError = "Не удалось получить процессы. Проверьте ORIUM Host."}
             case "metric_history":
                 metricHistoryBusy = false
                 if let text = event.text, let data = text.data(using:.utf8), let points = try? JSONDecoder().decode([SystemHistoryPoint].self,from:data),points.count <= 128 {metricHistory = points;metricHistoryError = nil}
-                else {metricHistoryError = "История недоступна. Включите запись в ORIUM Host; для запроса нужен свободный SSH-канал."}
+                else {metricHistoryError = "Включите запись истории в ORIUM Host."}
             case "metrics":
                 if requestedMonitorMode != nil,hasNativeLinuxMonitor,let text=event.text,let data=text.data(using:.utf8),let root=try? JSONSerialization.jsonObject(with:data) as? [String:Any],let linux=root["linux"] as? [String:Any],let bytes=try? JSONSerialization.data(withJSONObject:linux),let sample=LinuxMetrics.parse(String(decoding:bytes,as:UTF8.self)) {
                     linuxSamples.append(sample);if linuxSamples.count>120 {linuxSamples.removeFirst(linuxSamples.count-120)};linuxMetricsError=nil;systemMonitorError=nil
@@ -534,7 +758,11 @@ final class ConnectionModel: ObservableObject {
                     systemMonitorError = nil; systemSamples.append(point)
                     if systemSamples.count > 120 { systemSamples.removeFirst(systemSamples.count-120) }
                 }
-            case "metrics_ended": if requestedMonitorMode != nil { systemMonitorError = event.text ?? "Наблюдение остановлено" }
+            case "metrics_ended": if requestedMonitorMode != nil { switch event.text {
+                case "Нужен свободный SSH-канал.": systemMonitorError = "Закройте одну вкладку терминала и повторите."
+                case "Наблюдение остановлено.": systemMonitorError = "Мониторинг остановлен."
+                default: systemMonitorError = "Нет данных. Проверьте ORIUM Host."
+                } }
             case "processes": processText = event.text ?? "Нет ответа"; processDate = Date(); monitorBusy = false
             case "docker": dockerText = event.text ?? "Нет ответа"; dockerDate = Date(); monitorBusy = false
             case "ports": portText = event.text ?? "Нет ответа"; portDate = Date(); monitorBusy = false
@@ -568,9 +796,13 @@ final class ConnectionModel: ObservableObject {
                     case "owner_disabled":screenPreviewError="Предпросмотр выключен владельцем. Включите его в ORIUM Host на Mac."
                     case "permission_denied":screenPreviewError="macOS не разрешила запись экрана компоненту orium-screen. Разрешение выдаётся самостоятельно на Mac."
                     case "no_display":screenPreviewError="Основной дисплей недоступен."
-                    default:screenPreviewError="Снимок недоступен. Проверьте обновление ORIUM Host, разрешение записи экрана и свободный SSH-канал."
+                    default:screenPreviewError="Проверьте разрешение на запись экрана на Mac."
                     }
                 }
+            case "windows_metrics":
+                windowsMetricsBusy=false
+                if let text=event.text,let sample=WindowsMetrics.parse(text) {windowsSamples.append(sample);if windowsSamples.count>120 {windowsSamples.removeFirst(windowsSamples.count-120)};windowsMetricsError=nil}
+                else {windowsMetricsError="Проверьте ORIUM Host на компьютере с Windows."}
             case "linux_metrics":
                 linuxMetricsBusy=false
                 if let text=event.text,let sample=LinuxMetrics.parse(text) {linuxSamples.append(sample);if linuxSamples.count>120 {linuxSamples.removeFirst(linuxSamples.count-120)};linuxMetricsError=nil}
@@ -578,8 +810,15 @@ final class ConnectionModel: ObservableObject {
             case "monitor": monitorText = event.text ?? "Нет данных"; monitorDate = Date(); monitorBusy = false
             case "state":
                 status = event.value ?? "disconnected"
+                #if DEBUG
+                if status == "connected" { debugConnectedAt = ProcessInfo.processInfo.systemUptime }
+                else {
+                    logNetwork(status)
+                    debugConnectedAt = nil
+                }
+                #endif
                 history.record(status)
-                if status != "connected" { cancelGit(clear:true);cancelScreenPreview();linuxMetricsBusy=false;hostInformationBusy=false;monitorBusy = false; metricHistoryBusy = false; nativeProcessBusy = false; metricSeriesBusy=false;monitorEventsBusy=false;processConsentEpoch=UUID() }
+                if status != "connected" { clearClipboardRequest(); files.connectionLost(); cancelGit(clear:true);cancelScreenPreview();windowsMetricsBusy=false;linuxMetricsBusy=false;hostInformationBusy=false;monitorBusy = false; metricHistoryBusy = false; nativeProcessBusy = false; metricSeriesBusy=false;monitorEventsBusy=false;processConsentEpoch=UUID() }
                 if status == "connected" {
                     error = nil; connectionEpoch &+= 1;processConsentEpoch=UUID()
                     if workspaceMode {submit(["type":"identify_host"])}
@@ -605,16 +844,16 @@ final class ConnectionModel: ObservableObject {
                     tab.controls.pendingPaste = nil; tab.controls.resetModifiers()
                 }
             case "terminal_error":
-                error = event.message
-                if let tab = terminals.first(where: { $0.id == event.id }) { tab.error = event.message; tab.state = "closed" }
+                error = ConnectionNotice.message(event.message)
+                if let tab = terminals.first(where: { $0.id == event.id }) { tab.error = error; tab.state = "closed" }
             case "tunnel": if let remote = event.remote_port, let local = event.local_port { tunnels[remote] = local }
-            case "error": linuxMetricsBusy=false;error = event.message; tunnels = [:]
+            case "error": windowsMetricsBusy=false;linuxMetricsBusy=false;error = ConnectionNotice.message(event.message); tunnels = [:]
             default: break
             }
         }
     }
     func terminalReady(_ tab: TerminalSession) -> Bool {
-        connected && tab.state == "connected" && terminals.contains { $0 === tab }
+        resumePolicy.foreground && connected && tab.state == "connected" && terminals.contains { $0 === tab }
     }
     func send(_ data: Data, to tab: TerminalSession) {
         guard terminalReady(tab), selectedTerminal == tab.id else { return }
@@ -642,10 +881,18 @@ final class ConnectionModel: ObservableObject {
         if result != 0 { error = "Очередь ввода недоступна. Сессия закрыта, чтобы избежать потери или повтора команд."; disconnect(keepResume: false) }
     }
     func disconnect(keepResume: Bool = false) {
+        clearClipboardRequest()
+        files.connectionLost()
         request = UUID(); starting = false
         authenticationContext?.invalidate(); authenticationContext = nil
         pathTask?.cancel(); pathTask = nil
         polling?.cancel(); polling = nil
+        #if DEBUG
+        if handle != 0 {
+            logNetwork(keepResume ? "background" : "local_stop", sample: connectionObservation)
+        }
+        debugConnectedAt = nil
+        #endif
         if handle != 0 { zvyaz_close(handle); handle = 0 }
         monitorBusy = false;hostInformationBusy=false
         history.record("disconnected")

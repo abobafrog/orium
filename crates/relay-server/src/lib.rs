@@ -302,6 +302,10 @@ async fn serve_peer(
         role,
         generation,
     };
+    // The first half's generation identifies the pair within this process.
+    // Never log route identifiers or credentials.
+    let session_id = other.as_ref().map_or(generation, |peer| peer.generation);
+    let joined = Instant::now();
     if let Some(other) = other {
         other.tx.try_send(Message::Text(READY.into()))?;
         tx.try_send(Message::Text(READY.into()))?;
@@ -326,47 +330,70 @@ async fn serve_peer(
         let mut last_seen = Instant::now();
         let started = Instant::now();
         let mut ready = false;
-        loop {
+        let reason = loop {
             tokio::select! {
                 _ = heartbeat.tick() => {
-                    if last_seen.elapsed() > Duration::from_secs(35) || (!ready && started.elapsed() > Duration::from_secs(55)) { break; }
+                    if last_seen.elapsed() > Duration::from_secs(35) { break "heartbeat_expired"; }
+                    if !ready && started.elapsed() > Duration::from_secs(55) { break "pair_wait_expired"; }
                     tokio::time::timeout(Duration::from_secs(10), sink.send(Message::Ping(Vec::new().into()))).await??;
                 }
                 outgoing = rx.recv() => {
-                    let Some(message) = outgoing else { break; };
+                    let Some(message) = outgoing else { break "queue_closed"; };
                     if matches!(message, Message::Text(_)) { ready = true; }
                     let bytes=if let Message::Binary(ref data)=message {data.len() as u64}else{0};
                     tokio::time::timeout(Duration::from_secs(10), sink.send(message)).await??;
                     metrics::increment(&state.observation.counters.outgoing,bytes);
                 }
                 incoming = source.next() => {
-                    let Some(message) = incoming else { break; };
+                    let Some(message) = incoming else { break "websocket_eof"; };
                     last_seen = Instant::now();
                     match message? {
                         Message::Binary(data) => {
                             ensure!(data.len() <= FRAME_LIMIT, "invalid data frame");
                             let peer = state.rooms.lock().map_err(|_| anyhow::anyhow!("rooms unavailable"))?.get(&(route.clone(), role.other())).cloned();
-                            let Some(peer) = peer else { break; };
+                            let Some(peer) = peer else { break "peer_missing"; };
                             metrics::increment(&state.observation.counters.incoming,data.len() as u64);
                             if peer.tx.capacity()==0 {metrics::increment(&state.observation.counters.queue_full,1);}
                             // Bounded queue + bounded stall. Never accumulate whole files.
-                            tokio::time::timeout(Duration::from_secs(10), peer.tx.send(Message::Binary(data))).await??;
+                            match tokio::time::timeout(Duration::from_secs(10), peer.tx.send(Message::Binary(data))).await {
+                                Err(_) => break "peer_queue_stalled",
+                                Ok(sent) => sent?,
+                            }
                         }
                         Message::Ping(p) => { tokio::time::timeout(Duration::from_secs(10), sink.send(Message::Pong(p))).await??; }
                         Message::Pong(_) => {},
-                        Message::Close(_) => break,
+                        Message::Close(_) => break "websocket_close",
                         _ => anyhow::bail!("only binary SSH data accepted"),
                     }
                 }
             }
-        }
-        anyhow::Ok(())
+        };
+        anyhow::Ok(reason)
     };
-    tokio::select! {
-        _ = stop.cancelled() => Ok(()),
-        result = authorization => result,
+    let result = tokio::select! {
+        _ = stop.cancelled() => Ok("peer_cancelled"),
+        result = authorization => result.map(|_| "authorization_ended"),
         result = forwarding => result,
+    };
+    let reason = match &result {
+        Ok(reason) => *reason,
+        Err(error) if error.is::<tokio::time::error::Elapsed>() => "websocket_write_stalled",
+        Err(_) => "relay_error",
+    };
+    use std::io::Write;
+    let _ = writeln!(
+        std::io::stderr(),
+        "{}",
+        serde_json::json!({
+            "event":"relay_end","session_id":session_id,"generation":generation,
+            "role":if role==Role::Mac {"mac"}else{"phone"},"transport":"relay",
+            "disconnect_reason":reason,"lifetime_ms":joined.elapsed().as_millis()
+        })
+    );
+    if reason == "peer_queue_stalled" {
+        anyhow::bail!("peer queue stalled");
     }
+    result.map(|_| ())
 }
 
 #[cfg(test)]

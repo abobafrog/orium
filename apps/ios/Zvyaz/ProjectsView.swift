@@ -2,21 +2,45 @@ import SwiftUI
 
 struct ProjectsView: View {
     @ObservedObject var model: ConnectionModel
+    @State private var configuring = false
     var body: some View {
-        ZPage {
-            ZHero(eyebrow:"LOCAL WORKSPACE",title:"Проекты",detail:model.displayName+" · ваши локальные сервисы",symbol:"square.stack.3d.up",color:.cyan)
+        List {
             if model.profile.allowed_ports.isEmpty {
-                ZEmpty(symbol: "square.stack.3d.up", title: "Добавьте первый проект", detail: "Укажите разрешённые порты в настройках подключения. Приложение не ищет и не публикует другие сервисы автоматически.")
-                    .accessibilityIdentifier("projects.empty")
-                Text("Разрешённые порты добавляются в «Устройства → Настройки устройства».").font(.callout).foregroundStyle(ZColor.muted)
+                VStack(spacing: 20) {
+                    Image(systemName: "globe").font(.system(size: 52, weight: .light)).foregroundStyle(ZColor.accent)
+                    Text("Добавьте первый проект").font(.title2.bold()).multilineTextAlignment(.center)
+                    Button { configuring = true } label: {
+                        ViewThatFits(in: .horizontal) {
+                            Text("Настроить порты").fixedSize()
+                            Text("Настроить\nпорты")
+                                .multilineTextAlignment(.center)
+                                .lineLimit(2).minimumScaleFactor(0.65)
+                        }
+                        .font(.headline)
+                    }
+                    .accessibilityLabel("Настроить порты")
+                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .foregroundStyle(ZColor.onAccent).tint(ZColor.accent)
+                }.frame(maxWidth: .infinity).padding(.vertical, 48)
+                    .accessibilityIdentifier("projects.empty").listRowBackground(Color.clear)
             } else {
-                ZSectionTitle(title: "Разрешённые проекты", detail: "Наличие туннеля не гарантирует, что веб-сервер запущен.")
-                ForEach(model.profile.allowed_ports.sorted(), id: \.self) { remote in
-                    ProjectRow(model: model, remote: remote)
-
+                Section {
+                    ForEach(model.profile.allowed_ports.sorted(), id: \.self) { remote in
+                        ProjectRow(model: model, remote: remote)
+                    }
+                } header: {
+                    Text(model.displayName)
+                } footer: {
+                    Button("Настроить порты") { configuring = true }
                 }
             }
-        }.navigationTitle("Проекты").navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle("Проекты")
+            .sheet(isPresented: $configuring) {
+                NavigationStack {
+                    DeviceSettingsView(model: model, showWorkspace: true)
+                        .toolbar { Button("Готово") { configuring = false } }
+                }
+            }
     }
 }
 private struct ProjectRow: View {
@@ -45,20 +69,17 @@ private struct ProjectRow: View {
         } message: { Text("Название хранится только на этом iPhone. Пустое поле возвращает название по порту.") }
     }
     private func row(available: Bool) -> some View {
-        HStack(alignment: .top, spacing: 16) {
-            Text("HTTP").font(.caption.monospaced().weight(.medium)).foregroundStyle(ZColor.accent)
-                .padding(12).background(ZColor.surface, in: RoundedRectangle(cornerRadius: 12))
-            VStack(alignment: .leading, spacing: 8) {
+        Label {
+            VStack(alignment: .leading, spacing: 4) {
                 if !name.isEmpty { Text(name).font(.headline) }
-                Text(verbatim: "localhost:\(String(remote))").font(.title3.monospaced().weight(.medium))
+                Text(verbatim: "localhost:\(String(remote))").font(.body.monospaced())
                     .accessibilityIdentifier("project.port.\(String(remote))")
-                Label(available ? "Туннель доступен" : "Ожидает подключения", systemImage: available ? "link" : "link.badge.plus")
-                    .font(.subheadline).foregroundStyle(ZColor.muted)
-                if available { Text("Открыть проект").font(.subheadline.weight(.semibold)).foregroundStyle(ZColor.accent) }
-            }
-            Spacer(minLength: 0)
-            if available { Image(systemName: "arrow.up.right").foregroundStyle(ZColor.accent) }
-        }.padding(16).frame(maxWidth:.infinity,alignment:.leading).background(ZColor.surface,in:RoundedRectangle(cornerRadius:18)).overlay(RoundedRectangle(cornerRadius:18).stroke(ZColor.line,lineWidth:1)).accessibilityElement(children:.combine)
+                Text(available ? "Туннель доступен" : "Ожидает подключения")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }.padding(.vertical, 4)
+        } icon: {
+            Image(systemName: "globe").foregroundStyle(available ? ZColor.accent : ZColor.muted)
+        }.accessibilityElement(children: .combine)
     }
 }
 struct ProjectScreen: View {

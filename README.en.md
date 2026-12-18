@@ -57,7 +57,7 @@ ORIUM has three parts: the **workspace** on the phone, the **Host** on your comp
 | APNs | Registration and provider with Keychain-held credentials | Prepared; delivery unverified. Paid Apple Developer Program required; disabled by default for Personal Team |
 | Host | Native macOS UI, Linux CLI/collector/history, Windows CLI and optional GUI | Latest Linux/Windows installers still need end-user OS acceptance |
 
-SFTP, full remote desktop, a native Windows collector and durable device-trust management are on the [roadmap](ROADMAP.md).
+SFTP, native Windows snapshots and a persistent Mac trusted-device manager are implemented in source with separate acceptance limits. Full remote desktop remains on the [roadmap](ROADMAP.md).
 
 ## Installation
 
@@ -107,7 +107,7 @@ crates/cli/         interactive reference client
 scripts/            build, local installers, verification
 ```
 
-Host-side monitoring history is opt-in. The shared collector bounds subscribers and drops slow consumers. iOS closes sockets in the background. A successful Face ID/passcode approval can be remembered in memory for 30 minutes for the same profile, including phone lock; Stop, profile changes and app restart revoke it. tmux preserves the process; a new connection repeats pinning and authentication and never replays buffered input.
+Host-side monitoring history is opt-in. The shared collector bounds subscribers and drops slow consumers. While device approval is valid, ORIUM keeps the session open on background entry. iOS can suspend execution or close the connection. A successful Face ID/passcode approval can be remembered in memory for 30 minutes for the same profile, including phone lock; Stop, profile changes and app restart revoke it. tmux preserves the process; a new connection repeats pinning and authentication and never replays buffered input.
 
 [Architecture details](ARCHITECTURE.md) · [Threat model](SECURITY.md) · [Networking limits](docs/NETWORKING.md)
 
@@ -164,3 +164,9 @@ python3 scripts/check-public-tree.py
 Tests require loopback bind. External endpoints and OS services require owner-managed configuration. Keep VPN enabled.
 
 **License:** [Apache-2.0](LICENSE). Dependency licenses ship with releases. Some internal module, bundle and wire identifiers retain the name Zvyaz for compatibility.
+
+## SFTP file browser (current source)
+
+iOS Tools → Files now provides directory browsing, streaming uploads/downloads, progress and cancellation over a channel of the existing pinned SSH session. Existing targets are never overwritten; transfers are not replayed after reconnect. Initial bounds: one file up to 1 GiB, 16 KiB chunks, 128 directory entries. The SSH server must explicitly support the SFTP subsystem; existing services are not changed automatically. Local stock OpenSSH and pinned SSH fixtures pass; physical iPhone acceptance remains pending. See [SFTP boundaries](docs/SFTP.md) and [validation status](TESTING.md). Published alpha.3 packages do not gain this feature automatically.
+
+Windows native snapshot monitoring and the Mac trusted-device manager are implemented in source; see [scope and acceptance limits](docs/WINDOWS_MONITOR_AND_TRUST.md). The published alpha has not been updated.

@@ -97,6 +97,7 @@ AllowUsers $($UserName.ToLowerInvariant())
 AllowAgentForwarding no
 X11Forwarding no
 AllowTcpForwarding local
+Subsystem sftp internal-sftp
 PermitOpen 127.0.0.1:8000
 GatewayPorts no
 PermitTunnel no

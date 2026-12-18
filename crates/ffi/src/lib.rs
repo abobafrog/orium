@@ -3,7 +3,7 @@ use std::{
     collections::HashMap,
     sync::{
         Mutex, OnceLock,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicU64, AtomicUsize, Ordering},
     },
 };
 use tokio::{
@@ -42,6 +42,8 @@ impl Events {
 }
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
 static CLIENTS: OnceLock<Mutex<HashMap<u64, Client>>> = OnceLock::new();
+// Closing workspaces keep their slot until bounded SFTP cleanup finishes.
+static DRAINING: AtomicUsize = AtomicUsize::new(0);
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 fn clients() -> &'static Mutex<HashMap<u64, Client>> {
     CLIENTS.get_or_init(Default::default)
@@ -83,7 +85,7 @@ pub unsafe extern "C" fn zvyaz_open(bytes: *const u8, len: usize) -> u64 {
         let Ok(mut map) = clients().lock() else {
             return 0;
         };
-        if map.len() >= 4 {
+        if map.len() + DRAINING.load(Ordering::Acquire) >= 4 {
             return 0;
         }
         let (tx, rx) = mpsc::channel(32);
@@ -136,7 +138,7 @@ pub unsafe extern "C" fn zvyaz_workspace_open(bytes: *const u8, len: usize) -> u
         let Ok(mut map) = clients().lock() else {
             return 0;
         };
-        if map.len() >= 4 {
+        if map.len() + DRAINING.load(Ordering::Acquire) >= 4 {
             return 0;
         }
         let (tx, rx) = mpsc::channel(32);
@@ -260,7 +262,17 @@ pub extern "C" fn zvyaz_close(id: u64) {
             && let Some(client) = map.remove(&id)
         {
             client.stop.cancel();
-            client.task.abort();
+            if matches!(client.commands, Commands::Workspace(_)) {
+                if let Some(rt) = RUNTIME.get() {
+                    DRAINING.fetch_add(1, Ordering::AcqRel);
+                    rt.spawn(async move {
+                        let _ = client.task.await;
+                        DRAINING.fetch_sub(1, Ordering::Release);
+                    });
+                }
+            } else {
+                client.task.abort();
+            }
         }
     });
 }
@@ -408,6 +420,37 @@ pub extern "C" fn zvyaz_pairing_close(id: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn closing_workspace_allows_cleanup_but_rejects_input() {
+        let (tx, _) = mpsc::channel(1);
+        let (_, events) = mpsc::channel(1);
+        let (network, _) = watch::channel(true);
+        let stop = CancellationToken::new();
+        let token = stop.clone();
+        let (cleaned, done) = std::sync::mpsc::channel();
+        let task = runtime().unwrap().spawn(async move {
+            token.cancelled().await;
+            tokio::task::yield_now().await;
+            cleaned.send(()).unwrap();
+        });
+        let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+        clients().lock().unwrap().insert(
+            id,
+            Client {
+                commands: Commands::Workspace(tx),
+                events: Mutex::new(Events::Workspace(events)),
+                network,
+                stop,
+                task,
+            },
+        );
+        zvyaz_close(id);
+        assert_ne!(zvyaz_network_changed(id, 1), 0);
+        done.recv_timeout(std::time::Duration::from_secs(2))
+            .unwrap();
+    }
+
     #[test]
     fn rejects_invalid_handles_and_lengths() {
         let mut buffer = vec![0; ABI_BUFFER];

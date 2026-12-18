@@ -27,6 +27,11 @@ PLIST = Path('/Library/LaunchDaemons/app.zvyaz.sshd.plist')
 LABEL = 'system/app.zvyaz.sshd'
 
 
+def require(condition, message="Administrative safety check failed"):
+    if not condition:
+        raise ValueError(message)
+
+
 def run(args):
     p = subprocess.run(args, capture_output=True, timeout=20)
     if p.returncode:
@@ -43,28 +48,28 @@ def new_file(path, data, mode):
 def main():
     if sys.platform != 'darwin' or os.geteuid() != 0:
         raise RuntimeError('Run with sudo on the reviewed Mac, after owner approval')
-    assert REVIEW.is_dir() and not REVIEW.is_symlink() and REVIEW.stat().st_mode & 0o077 == 0
+    require(REVIEW.is_dir() and not REVIEW.is_symlink() and REVIEW.stat().st_mode & 0o077 == 0)
     metadata = json.loads((REVIEW / 'review.json').read_text())
     user = metadata['user']
     account = pwd.getpwnam(user)
-    assert account.pw_uid == REVIEW.stat().st_uid and account.pw_uid != 0
-    assert not TARGET.exists() and not TARGET.is_symlink(), 'refusing existing target'
-    assert not PLIST.exists() and not PLIST.is_symlink(), 'refusing existing launchd plist'
-    assert subprocess.run(['launchctl','print',LABEL],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode != 0
-    assert subprocess.run(['lsof','-nP','-iTCP:22','-sTCP:LISTEN'],stdout=subprocess.DEVNULL).returncode == 1, 'port 22 already occupied'
+    require(account.pw_uid == REVIEW.stat().st_uid and account.pw_uid != 0)
+    require(not TARGET.exists() and not TARGET.is_symlink(), 'refusing existing target')
+    require(not PLIST.exists() and not PLIST.is_symlink(), 'refusing existing launchd plist')
+    require(subprocess.run(['launchctl','print',LABEL],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode != 0)
+    require(subprocess.run(['lsof','-nP','-iTCP:22','-sTCP:LISTEN'],stdout=subprocess.DEVNULL).returncode == 1, 'port 22 already occupied')
     membership = run(['dsmemberutil','checkmembership','-U',user,'-G','com.apple.access_ssh'])
-    assert b'is a member' in membership, 'existing SSH SACL does not permit account; no group changed'
+    require(b'is a member' in membership, 'existing SSH SACL does not permit account; no group changed')
     files = {}
     for name in ['sshd_config','authorized_keys','app.zvyaz.sshd.plist']:
         path = REVIEW / name
-        assert path.is_file() and not path.is_symlink() and path.stat().st_uid == account.pw_uid
-        assert path.stat().st_mode & 0o077 == 0
-        data = path.read_bytes(); assert len(data) < 16384
-        assert hashlib.sha256(data).hexdigest() == metadata['sha256'][name], 'review file changed'
+        require(path.is_file() and not path.is_symlink() and path.stat().st_uid == account.pw_uid)
+        require(path.stat().st_mode & 0o077 == 0)
+        data = path.read_bytes(); require(len(data) < 16384)
+        require(hashlib.sha256(data).hexdigest() == metadata['sha256'][name], 'review file changed')
         files[name] = data
     launchd = plistlib.loads(files['app.zvyaz.sshd.plist'])
-    assert launchd['Label'] == 'app.zvyaz.sshd'
-    assert launchd['ProgramArguments'] == ['/usr/sbin/sshd','-D','-f','/etc/ssh/zvyaz/sshd_config']
+    require(launchd['Label'] == 'app.zvyaz.sshd')
+    require(launchd['ProgramArguments'] == ['/usr/sbin/sshd','-D','-f','/etc/ssh/zvyaz/sshd_config'])
     stage = Path(tempfile.mkdtemp(prefix='.zvyaz-', dir='/etc/ssh'))
     created_target = created_plist = False
     try:
@@ -86,7 +91,7 @@ def main():
         for path in stage.iterdir():manifest['files'][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
         manifest['plist_sha256'] = hashlib.sha256(files['app.zvyaz.sshd.plist']).hexdigest()
         new_file(stage/'install.json', (json.dumps(manifest,indent=2)+'\n').encode(), 0o600)
-        assert not TARGET.exists() and not TARGET.is_symlink()
+        require(not TARGET.exists() and not TARGET.is_symlink())
         os.rename(stage, TARGET); created_target = True
         new_file(PLIST, files['app.zvyaz.sshd.plist'], 0o644); created_plist = True
         run(['/usr/sbin/sshd','-t','-f',str(TARGET/'sshd_config')])
@@ -95,13 +100,13 @@ def main():
         while True:
             try:
                 with socket.create_connection(('127.0.0.1',22),timeout=1) as tcp:
-                    assert tcp.recv(256).startswith(b'SSH-2.0-')
+                    require(tcp.recv(256).startswith(b'SSH-2.0-'))
                 break
             except OSError:
                 if time.monotonic() >= deadline:raise
                 time.sleep(.2)
         listeners = run(['lsof','-nP','-iTCP:22','-sTCP:LISTEN','-Fn']).decode().splitlines()
-        assert {line[1:] for line in listeners if line.startswith('n')} == {'127.0.0.1:22'}
+        require({line[1:] for line in listeners if line.startswith('n')} == {'127.0.0.1:22'})
         fingerprint = run(['/usr/bin/ssh-keygen','-lf',str(TARGET/'ssh_host_ed25519_key.pub'),'-E','sha256']).decode().split()[1]
         print(json.dumps(dict(status='installed',service='stock /usr/sbin/sshd',listen='127.0.0.1:22',
                              host_fingerprint=fingerprint,user=user,vpn_changed=False,firewall_changed=False,
@@ -109,14 +114,14 @@ def main():
     except BaseException:
         if created_plist:
             subprocess.run(['launchctl','bootout',LABEL],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=20)
-            assert subprocess.run(['launchctl','print',LABEL],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode != 0, 'rollback could not stop new SSH service'
+            require(subprocess.run(['launchctl','print',LABEL],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode != 0, 'rollback could not stop new SSH service')
         if created_plist and hashlib.sha256(PLIST.read_bytes()).hexdigest() == hashlib.sha256(files['app.zvyaz.sshd.plist']).hexdigest():PLIST.unlink()
         if created_target:
             expected = set(manifest['files']) | {'install.json'}
-            assert {p.name for p in TARGET.iterdir()} == expected, 'new directory changed; preserving files for manual rollback'
+            require({p.name for p in TARGET.iterdir()} == expected, 'new directory changed; preserving files for manual rollback')
             for name,digest in manifest['files'].items():
                 path = TARGET/name
-                assert not path.is_symlink() and hashlib.sha256(path.read_bytes()).hexdigest() == digest, 'new file changed; preserving files for manual rollback'
+                require(not path.is_symlink() and hashlib.sha256(path.read_bytes()).hexdigest() == digest, 'new file changed; preserving files for manual rollback')
             for name in expected:(TARGET/name).unlink()
             TARGET.rmdir()
         raise

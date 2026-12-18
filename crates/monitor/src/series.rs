@@ -19,6 +19,16 @@ pub fn valid_key(key: &str) -> bool {
             .bytes()
             .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
 }
+// A UUID is a component of "volumes.<uuid>.<field>". Only the complete
+// metric name must start with a letter.
+fn valid_volume_uuid(id: &str) -> bool {
+    id.len() == 36
+        && id.bytes().enumerate().all(|(i, byte)| match i {
+            8 | 13 | 18 | 23 => byte == b'-',
+            _ => byte.is_ascii_hexdigit(),
+        })
+}
+
 pub fn values(snapshot: &Snapshot) -> Result<BTreeMap<String, f64>> {
     snapshot.validate()?;
     let mut result = BTreeMap::new();
@@ -67,7 +77,7 @@ pub fn values(snapshot: &Snapshot) -> Result<BTreeMap<String, f64>> {
                 if let Some(volumes) = &snapshot.volumes {
                     for volume in volumes {
                         if let Some(id) = &volume.persistent_id {
-                            ensure!(valid_key(id), "invalid volume identity");
+                            ensure!(valid_volume_uuid(id), "invalid volume identity");
                             walk(
                                 &format!("volumes.{id}"),
                                 &serde_json::to_value(volume)?,

@@ -45,8 +45,7 @@ struct HostInformationSection:View {
                     ForEach(info.capabilities,id:\.self){Text($0).font(.caption.monospaced()).textSelection(.enabled)}
                     if info.capabilities.isEmpty {Text("Компонент не объявил возможности")}
                 }
-                Text("Идентификатор установки не заменяет проверку SSH-ключа. Возможности компонента не предоставляют новых разрешений.").font(.caption).foregroundStyle(.secondary)
-            } else {Text("Сведения запрашиваются через уже проверенное SSH-соединение. Старые версии Host могут не поддерживать этот запрос.").font(.caption).foregroundStyle(.secondary)}
+            }
         }
     }
 }

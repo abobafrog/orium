@@ -12,7 +12,6 @@ struct QuickCommandsView: View {
     private var account: String { model.scopedStorage("quick-commands.v1.\(model.profile.relay.route).\(model.profile.host_fingerprint).\(model.profile.username)") }
     var body: some View {
         List {
-            Section {ZHero(eyebrow:"WORKSPACE",title:"Команды",detail:"Сохранённые действия с подтверждением",symbol:"bolt.horizontal",color:.orange)}.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top:0,leading:0,bottom:0,trailing:0))
             Section {
                 Text("Перед запуском оставьте выбранный терминал на пустом приглашении оболочки, вне редактора или интерактивной программы. Любая команда может изменять файлы или запускать процессы — каждый запуск требует подтверждения.").font(.caption)
                 Button("Добавить команду", systemImage: "plus") { draft = QuickCommand(title: "", command: "", directory: "") }.disabled(records.count >= 8 || model.profile.host_fingerprint.isEmpty)
@@ -45,7 +44,7 @@ struct QuickCommandsView: View {
                     onNavigate(.terminal)
                 }
             } message: { Text("Вкладка: \(pending?.tab.definition.name ?? "")\n\n\(pending?.command.input ?? "")\nВывод смотрите в терминале. После обрыва запуск не повторяется.") }
-            .confirmationDialog("Удалить сохранённую команду?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) { Button("Удалить", role: .destructive) { if let deleting { _ = save(records.filter { $0.id != deleting }) }; deleting = nil } }
+            .confirmationDialog("Удалить сохранённую команду?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) { Button("Удалить", role: .destructive) { if let deleting { _ = save(records.filter { $0.id != deleting }) }; deleting = nil } }
             .onChange(of: model.connected) { _, connected in if !connected { pending = nil } }
             .onChange(of: model.selectedTerminal) { _, _ in pending = nil }
             .onDisappear { pending = nil }
@@ -81,7 +80,6 @@ private struct QuickCommandEditor: View {
                 TextField("Название", text: $record.title)
                 TextField("Команда в одну строку", text: $record.command).textInputAutocapitalization(.never).autocorrectionDisabled()
                 TextField("Рабочая директория (необязательно)", text: $record.directory).textInputAutocapitalization(.never).autocorrectionDisabled()
-                Text("Используйте абсолютный путь к директории. Пустое поле оставляет текущую директорию терминала. Сохранение не запускает команду.").font(.caption)
             }.navigationTitle("Команда").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("Сохранить") { failed = !save(record) }.disabled(!record.valid) } }
         }

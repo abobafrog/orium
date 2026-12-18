@@ -14,6 +14,7 @@ zvyaz-protocol.workspace = true
 zvyaz-transport.workspace = true
 serde_json.workspace = true
 zeroize.workspace = true
+orium-monitor = { path = "../monitor", default-features = false }
 
 
 [target.'cfg(target_os = "linux")'.dependencies]

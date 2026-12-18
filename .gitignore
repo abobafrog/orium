@@ -23,3 +23,11 @@ __pycache__/
 *.mobileprovision
 *.provisionprofile
 *.secret.*
+
+# Local workspace state and signing exports
+/.obsidian/
+*.xcresult/
+*.xcarchive/
+*.ipa
+*.p7b
+*.p12.zip

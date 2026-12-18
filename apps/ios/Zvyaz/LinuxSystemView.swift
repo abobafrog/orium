@@ -43,7 +43,6 @@ struct LinuxSystemView:View {
                     metric("Доступно",bytes(sample.memory_available),.green)
                     metric("Кэш",bytes(sample.memory_cached),.cyan)
                     metric("Swap",sample.swap_total.flatMap{total in sample.swap_free.flatMap{free in free<=total ? "\(bytes(total-free)) / \(bytes(total))":nil}} ?? "Недоступно",.orange)
-                    Text("Доступная память учитывает освобождаемый кэш Linux. Свободная RAM сама по себе не определяет нехватку памяти.").font(.caption).foregroundStyle(ZColor.muted)
                 }.monitorCard()
                 VStack(alignment:.leading,spacing:14) {
                     Label("Сеть",systemImage:"network").font(.headline)
@@ -52,7 +51,6 @@ struct LinuxSystemView:View {
                         HStack {Text(interface.name).font(.caption.monospaced());Spacer();VStack(alignment:.trailing){Text("↓ \(rate(interface.receive_per_second))   ↑ \(rate(interface.send_per_second))");Text("Всего: ↓ \(bytes(interface.received)) · ↑ \(bytes(interface.sent))").foregroundStyle(ZColor.muted)}.font(.caption2)}
                     }
                     networkChart
-                    Text("Скорости — дельта счётчиков за замер. Сумма интерфейсов может учитывать один поток несколько раз, например при VPN.").font(.caption).foregroundStyle(ZColor.muted)
                 }.monitorCard()
                 VStack(alignment:.leading,spacing:14){Label("Корневой том /",systemImage:"internaldrive").font(.headline);metric("Используется",bytes(sample.disk_used),.orange);metric("Доступно",bytes(sample.disk_available),.green);metric("Всего",bytes(sample.disk_total),.cyan)}.monitorCard()
             }
@@ -60,7 +58,6 @@ struct LinuxSystemView:View {
                 Toggle("Обновлять на этом экране",isOn:$live)
                 Picker("Интервал",selection:$interval){Text(model.hasNativeLinuxMonitor ? "2 с":"5 с").tag(model.hasNativeLinuxMonitor ? 2:5);Text(model.hasNativeLinuxMonitor ? "8 с":"15 с").tag(model.hasNativeLinuxMonitor ? 8:15);Text("60 с").tag(60)}.pickerStyle(.segmented)
                 Button(model.hasNativeLinuxMonitor ? "Возобновить наблюдение":model.linuxMetricsBusy ? "Получение…":"Обновить показатели"){if model.hasNativeLinuxMonitor {live=true;model.observeSystem(true)}else{model.refreshLinuxMetrics()}}.disabled(!model.connected || model.linuxMetricsBusy).accessibilityIdentifier("linux.metrics.refresh")
-                Text(model.hasNativeLinuxMonitor ? "Один Rust-сборщик на Host. Передача 2/8/60 с; при закрытии экрана подписка снимается. SQLite хранится на Ubuntu, если запись отдельно включена владельцем.":"Графики хранят до 120 замеров этого подключения. В фоне и при закрытии экрана запросы прекращаются. Для серверной истории нужен обновлённый Linux Host.").font(.caption).foregroundStyle(ZColor.muted)
             }.monitorCard()
             if model.hasNativeLinuxMonitor {
                 if let error=model.systemMonitorError {Text(error).font(.caption).foregroundStyle(.orange)}
@@ -75,7 +72,7 @@ struct LinuxSystemView:View {
         .onAppear{if model.hasNativeLinuxMonitor,![2,8,60].contains(interval) {interval=2}}
         .onDisappear{if model.hasNativeLinuxMonitor {model.observeSystem(false)}}
         .task(id:"\(live)-\(scenePhase == .active)-\(interval)-\(model.connected)") {
-            guard scenePhase == .active,model.connected else{model.observeSystem(false);return}
+            guard scenePhase == .active,model.connected else{return}
             if model.hasNativeLinuxMonitor {model.setSystemMonitorMode(interval>=60 ? "emergency":interval>=8 ? "home":"live");model.observeSystem(live);return}
             model.refreshLinuxMetrics()
             guard live else{return}

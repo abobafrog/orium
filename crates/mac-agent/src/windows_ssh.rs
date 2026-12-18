@@ -260,7 +260,7 @@ mod platform {
         let host = host.to_str().unwrap().replace('\\', "/");
         let path = data.to_str().unwrap().replace('\\', "/");
         let config_text = format!(
-            "Port 19232\nAddressFamily inet\nListenAddress 127.0.0.1\nHostKey \"{host}\"\nPidFile {path}/sshd.pid\nAuthorizedKeysFile {path}/authorized_keys\nPubkeyAuthentication yes\nAuthenticationMethods publickey\nPasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitEmptyPasswords no\nStrictModes yes\nAllowUsers {}\nAllowAgentForwarding no\nX11Forwarding no\nAllowTcpForwarding local\nPermitOpen 127.0.0.1:8000\nGatewayPorts no\nPermitTunnel no\nMaxAuthTries 3\nMaxSessions 8\nMaxStartups 4:30:8\nLoginGraceTime 20\nClientAliveInterval 15\nClientAliveCountMax 3\nLogLevel ERROR\n",
+            "Port 19232\nAddressFamily inet\nListenAddress 127.0.0.1\nHostKey \"{host}\"\nPidFile {path}/sshd.pid\nAuthorizedKeysFile {path}/authorized_keys\nPubkeyAuthentication yes\nAuthenticationMethods publickey\nPasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitEmptyPasswords no\nStrictModes yes\nAllowUsers {}\nAllowAgentForwarding no\nX11Forwarding no\nAllowTcpForwarding local\nSubsystem sftp internal-sftp\nPermitOpen 127.0.0.1:8000\nGatewayPorts no\nPermitTunnel no\nMaxAuthTries 3\nMaxSessions 8\nMaxStartups 4:30:8\nLoginGraceTime 20\nClientAliveInterval 15\nClientAliveCountMax 3\nLogLevel ERROR\n",
             user.to_ascii_lowercase()
         );
         new_file(&config, config_text.as_bytes())?;

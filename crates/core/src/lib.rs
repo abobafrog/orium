@@ -21,6 +21,7 @@ use zeroize::Zeroize;
 use zvyaz_protocol::{RelayCredentials, Role};
 
 pub mod enrollment;
+pub mod files;
 pub mod pairing;
 pub mod qr_issuer;
 pub mod workspace;

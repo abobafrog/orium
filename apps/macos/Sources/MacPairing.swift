@@ -5,16 +5,6 @@ import CoreImage.CIFilterBuiltins
 import Security
 import Darwin
 
-private struct RegisteredDevice: Codable, Identifiable {
-    let id: String
-    let fingerprint: String
-    let expires: Date
-    var approvalID:String? = nil
-    var publicKey:String? = nil
-    var state:String? = nil
-    var issuerReservation:String? = nil
-    var issuerInstallation:String? = nil
-}
 private enum PairingSecrets {
     static func query(_ account: String) -> [String: Any] { [kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:"app.zvyaz.pairing",kSecAttrAccount as String:account] }
     static func load() throws -> [RegisteredDevice] {
@@ -23,11 +13,12 @@ private enum PairingSecrets {
         if status == errSecItemNotFound { return [] }
         guard status == errSecSuccess, let bytes = item as? Data, bytes.count <= 16384 else { throw Failure.invalid }
         let records = try JSONDecoder().decode([RegisteredDevice].self, from: bytes)
-        guard records.count <= 3 else { throw Failure.invalid }; return records
+        guard records.count <= 3,Set(records.map(\.id)).count == records.count,records.allSatisfy({ $0.name == nil || RegisteredDevice.checkedName($0.name!) != nil }) else { throw Failure.invalid }; return records
     }
     static func save(_ records: [RegisteredDevice]) throws {
-        guard records.count <= 3 else { throw Failure.invalid }
+        guard records.count <= 3,Set(records.map(\.id)).count == records.count,records.allSatisfy({ $0.name == nil || RegisteredDevice.checkedName($0.name!) != nil }) else { throw Failure.invalid }
         let data = try JSONEncoder().encode(records)
+        guard data.count<=16384 else {throw Failure.invalid}
         let status = SecItemUpdate(query("devices") as CFDictionary, [kSecValueData as String:data] as CFDictionary)
         if status == errSecItemNotFound {
             var q = query("devices"); q[kSecValueData as String] = data; q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
@@ -62,10 +53,13 @@ extension Notification.Name {
 }
 @MainActor func pairingLANDeadline() throws -> Date? {
     let records = try PairingSecrets.load()
-    return try LANTrustPolicy.deadline(grants:records.map { .init(expires:$0.expires,revoking:$0.state == "revoking") },now:Date())
+    return try LANTrustPolicy.deadline(grants:records.map { .init(expires:$0.expires,revoking:$0.incomplete) },now:Date())
 }
 @MainActor func restorePairedDeviceRoutes(root:HelperController) throws {
-    for record in try PairingSecrets.load() where record.expires > Date() && record.state != "revoking" {
+    let grants = try? String(contentsOfFile: "/etc/ssh/zvyaz/authorized_keys", encoding: .utf8)
+    let records = try PairingSecrets.load().filter { $0.canRestore(now: Date(), authorized: grants) }
+    root.retainVerifiedRoutes(Set(records.map(\.id)))
+    for record in records {
         try root.attachDevice(route:record.id,expires:record.expires)
     }
 }
@@ -83,10 +77,35 @@ private final class PairingFrames: @unchecked Sendable {
 @MainActor private final class MacPairingModel: ObservableObject {
     @Published var qr: NSImage?
     @Published var fingerprint: String?
-    @Published var message = "Нажмите «Создать QR-приглашение» и отсканируйте его новым устройством. Перед первым использованием требуется однократное разрешение выдачи приглашений."
+    @Published var message = "Сначала настройте выдачу приглашений. Затем создайте QR-код и отсканируйте его на iPhone."
     @Published var command: String?
     @Published var running = false
     @Published var devices: [RegisteredDevice] = []
+    @Published var authorizedKeys:String?
+    @Published var authorizationCheckedAt:Date?
+    private func refreshAuthorization() {
+        do {
+            let file=try FileHandle(forReadingFrom:URL(fileURLWithPath:"/etc/ssh/zvyaz/authorized_keys"));defer{try? file.close()}
+            let bytes=try file.read(upToCount:65537) ?? Data()
+            guard bytes.count<=65536,let text=String(data:bytes,encoding:.utf8) else{throw PairingSecrets.Failure.invalid}
+            authorizedKeys=text;authorizationCheckedAt=Date()
+        }catch {authorizedKeys=nil;authorizationCheckedAt=nil}
+    }
+    func refreshDevices() {
+        do {devices=try PairingSecrets.load();refreshAuthorization()}
+        catch {authorizedKeys=nil;authorizationCheckedAt=nil;message="Не удалось проверить сохранённые записи устройств."}
+    }
+    func edit(_ record:RegisteredDevice,name input:String,kind:RegisteredDevice.Kind) {
+        let trimmed=input.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard trimmed.isEmpty || RegisteredDevice.checkedName(input) != nil else {message="Имя ограничено 80 байтами и не должно содержать управляющих символов.";return}
+        do {
+            var updated=try PairingSecrets.load()
+            guard let index=updated.firstIndex(where:{$0.id==record.id}) else{return}
+            updated[index].name=trimmed.isEmpty ? nil:trimmed
+            updated[index].deviceKind=kind == .unknown ? nil:kind.rawValue
+            try PairingSecrets.save(updated);devices=updated;refreshAuthorization()
+        }catch {message="Сведения не сохранены. Проверьте доступ к Keychain."}
+    }
     private var config: [String: Any]?
     private var process: Process?
     private var input: FileHandle?
@@ -112,7 +131,8 @@ private final class PairingFrames: @unchecked Sendable {
         self.root = root; self.issuer = issuer
         do {
             devices = try PairingSecrets.load()
-            if let authorized = try? String(contentsOfFile:"/etc/ssh/zvyaz/authorized_keys",encoding:.utf8) {
+            refreshAuthorization()
+            if let authorized = authorizedKeys {
                 // Repair only the known old invitation association bug: a duplicate
                 // revoking row whose exact grant never existed, while the same
                 // key/approval ID has a distinct, still valid authorized record.
@@ -129,7 +149,7 @@ private final class PairingFrames: @unchecked Sendable {
                     }
                 }
             }
-            for record in devices where record.expires > Date() && record.state != "revoking" { try root.attachDevice(route:record.id,expires:record.expires) }
+            for record in devices where record.canRestore(now: Date(), authorized: authorizedKeys) { try root.attachDevice(route:record.id,expires:record.expires) }
         } catch { message = "Не удалось прочитать список устройств из Keychain." }
     }
     func importPreparation() {
@@ -236,22 +256,28 @@ private final class PairingFrames: @unchecked Sendable {
             self.fingerprint = fingerprint; self.key = key; qr = nil
             do { try makePublicRequest() } catch { message = "Не удалось подготовить публичный запрос SSH. Отмените приглашение." }
         case "delivered":
+            qr = nil
             finishDelivery()
-            message = "Профиль передан iPhone по SSH. Сохраните его на телефоне и проверьте подключение."; qr = nil
         case "failed": message = "Получение профиля не подтверждено. Разрешённый SSH-ключ сохранён. Создайте новый QR и повторите с тем же ключом iPhone; sudo повторять не нужно."; qr = nil
         default: break
         }
     }
     private func finishDelivery() {
         guard let config, let permanent = config["permanent_mac"] as? [String:String], let route = permanent["route"],
-              let current = devices.first(where: { $0.id == route }) else { return }
+              let current = devices.first(where: { $0.id == route && $0.state == "awaiting-profile" }) else { return }
+        refreshAuthorization()
+        guard current.canRestore(now: Date(), authorized: authorizedKeys) else {
+            message = "Получение профиля подтверждено, но проверить разрешение SSH не удалось."
+            return
+        }
         // Retire old routes for this exact OS key only after receipt. The SSH
         // permission and its original expiry remain unchanged.
-        let superseded = devices.filter { $0.id != route && $0.publicKey == current.publicKey && $0.approvalID == current.approvalID && $0.state != "revoking" }
+        let superseded = devices.filter { $0.id != route && $0.sharesGrant(with: current) && $0.state != "revoking" }
         var updated = devices.filter { record in !superseded.contains(where: { $0.id == record.id }) }
-        if let index = updated.firstIndex(where: { $0.id == route }) { updated[index].state = "active" }
+        if let index = updated.firstIndex(where: { $0.id == route }) { updated[index].state = "active";if updated[index].name == nil {updated[index].name=superseded.compactMap(\.name).first};if updated[index].deviceKind == nil {updated[index].deviceKind=superseded.compactMap(\.deviceKind).first} }
         do { try PairingSecrets.save(updated); devices = updated }
         catch { message = "Профиль получен, но список устройств не сохранён. Проверьте Keychain."; return }
+        message = "Профиль передан iPhone по SSH. Проверьте подключение."
         for previous in superseded {
             root?.detachDevice(route:previous.id)
             if let reservation = previous.issuerReservation, let issuer, issuer.installationID == previous.issuerInstallation { issuer.cancelAndRevoke(reservation) }
@@ -260,6 +286,11 @@ private final class PairingFrames: @unchecked Sendable {
     private func makePublicRequest() throws {
         guard let key, let fingerprint, let expiry = keyExpiry else { throw PairingSecrets.Failure.invalid }
         if let existing = devices.first(where: { $0.fingerprint == fingerprint && $0.publicKey == key && $0.state != "revoking" && $0.expires > Date() && $0.approvalID != nil }) {
+            refreshAuthorization()
+            guard existing.matchesStoredGrant(authorizedKeys), existing.expires <= expiry else {
+                message = "Не удалось подтвердить ключ и срок доступа. Проверьте запись SSH перед повторной выдачей."
+                return
+            }
             existingApproval = existing
             keyExpiry = min(expiry, existing.expires)
             command = nil
@@ -293,15 +324,35 @@ private final class PairingFrames: @unchecked Sendable {
             }
             let authorized = try String(contentsOfFile: "/etc/ssh/zvyaz/authorized_keys", encoding: .utf8)
             guard PairingGrantPolicy.matches(publicKey:key,approvalID:id,expires:expiry,authorized:authorized) else { throw PairingSecrets.Failure.invalid }
-            guard !devices.contains(where: { $0.id == route }), devices.count < 3 else { throw PairingSecrets.Failure.invalid }
+            devices = try PairingSecrets.load()
+            let pending = RegisteredDevice(id:route,fingerprint:fingerprint,expires:expiry,approvalID:id,publicKey:key,state:"preparing",issuerReservation:issuerReservation,issuerInstallation:issuerInstallation)
+            if let prior = devices.first(where: { $0.id == route }) {
+                guard prior.state == "preparing", prior.publicKey == key, prior.approvalID == id,
+                      prior.expires == expiry else { throw PairingSecrets.Failure.invalid }
+            } else {
+                try PairingSecrets.save(devices + [pending])
+                devices.append(pending)
+                NotificationCenter.default.post(name:.oriumLANPermissionChanged,object:nil)
+            }
             if let reservation=issuerReservation {
                 guard let issuer,issuer.installationID==issuerInstallation else{throw PairingSecrets.Failure.invalid}
                 _=try await issuer.perform("commit",reservation:reservation)
                 guard generation==current,root.running else{throw PairingSecrets.Failure.invalid}
             }
-            let updated = devices + [RegisteredDevice(id:route,fingerprint:fingerprint,expires:expiry,approvalID:id,publicKey:key,state:"awaiting-profile",issuerReservation:issuerReservation,issuerInstallation:issuerInstallation)]
-            try root.attachDevice(route: route, expires: expiry, data: JSONSerialization.data(withJSONObject: permanent))
-            try PairingSecrets.save(updated); devices = updated
+            var updated = try PairingSecrets.load()
+            let grants = try String(contentsOfFile: "/etc/ssh/zvyaz/authorized_keys", encoding: .utf8)
+            guard let index = updated.firstIndex(where: { $0.id == route && $0.state == "preparing" }),
+                  updated[index].publicKey == key, updated[index].approvalID == id,
+                  updated[index].expires == expiry, expiry > Date(),
+                  updated[index].matchesStoredGrant(grants) else { throw PairingSecrets.Failure.invalid }
+            try updated[index].persistRoute(writeCredential: {
+                try root.stageDevice(route: route, data: JSONSerialization.data(withJSONObject: permanent))
+            }, save: { staged in
+                updated[index] = staged
+                try PairingSecrets.save(updated)
+            })
+            devices = updated
+            try root.attachDevice(route: route, expires: expiry)
             try send(["type":"approve","fingerprint":fingerprint]); command = nil; awaitingDelivery = true
             message = "Ключ подтверждён. Передаю профиль iPhone — оставьте ORIUM открытым на телефоне."
         } catch { message = "Подтверждение остановлено. Проверьте fingerprint, установку ключа, запуск основного помощника и Keychain." }
@@ -310,13 +361,39 @@ private final class PairingFrames: @unchecked Sendable {
     @Published var revokeCommand:String?
     func beginRevoke(_ record:RegisteredDevice) {
         guard let id=record.approvalID,let key=record.publicKey,id.count==36,key.utf8.count<256,let root else {message="У старой записи нет данных выделенного SSH-ключа. Требуется ручная проверка владельцем.";return}
+        revokingID = nil
+        revokeCommand = nil
         do {
-            var updated=devices
-            guard let index=updated.firstIndex(where:{$0.id==record.id}) else{return}
-            updated[index].state="revoking";try PairingSecrets.save(updated);devices=updated
-            NotificationCenter.default.post(name:.oriumLANPermissionChanged,object:nil)
-            root.detachDevice(route:record.id)
-            if let reservation=record.issuerReservation,let issuer,issuer.installationID==record.issuerInstallation {Task{_ = try? await issuer.perform("cancel",reservation:reservation)}}
+            var updated = try PairingSecrets.load()
+            guard updated.contains(where: { $0.id == record.id && $0.sharesGrant(with: record) }) else {
+                throw PairingSecrets.Failure.invalid
+            }
+            for index in updated.indices where updated[index].sharesGrant(with: record) {
+                updated[index].state = "revoking"
+            }
+            try PairingSecrets.save(updated)
+            devices = updated
+        } catch {
+            message = "Не удалось записать отзыв в Keychain. Остановка маршрута не подтверждена."
+            return
+        }
+        NotificationCenter.default.post(name:.oriumLANPermissionChanged,object:nil)
+        let affected = devices.filter { $0.sharesGrant(with: record) }
+        for item in affected { root.detachDevice(route: item.id) }
+        if let issuer {
+            Task {
+                for item in affected {
+                    guard let reservation = item.issuerReservation,
+                          issuer.installationID == item.issuerInstallation else { continue }
+                    do { _ = try await issuer.perform("cancel", reservation: reservation) }
+                    catch {
+                        guard devices.contains(where: { $0.id == item.id && $0.state == "revoking" }) else { continue }
+                        message = "Маршрут Host остановлен. Удаление на Relay не подтверждено. Завершите отзыв SSH-ключа."
+                    }
+                }
+            }
+        }
+        do {
             let folder=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Zvyaz/PairingRequests")
             try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
             let meta=try FileManager.default.attributesOfItem(atPath:folder.path)
@@ -340,8 +417,22 @@ private final class PairingFrames: @unchecked Sendable {
         guard let id=revokingID,let record=devices.first(where:{$0.id==id}),let key=record.publicKey else{return}
         do {
             let authorized=try String(contentsOfFile:"/etc/ssh/zvyaz/authorized_keys",encoding:.utf8)
-            guard !authorized.contains(key) else{message="SSH-ключ ещё разрешён. Выполните команду отзыва и повторите проверку.";return}
-            let updated=devices.filter{$0.id != id};try PairingSecrets.save(updated);devices=updated;revokingID=nil;revokeCommand=nil
+            guard !PairingGrantPolicy.containsKey(key, authorized: authorized) else{message="SSH-ключ ещё разрешён. Выполните команду отзыва и повторите проверку.";return}
+            let saved = try PairingSecrets.load()
+            guard saved.contains(where: { $0.id == id && $0.state == "revoking" && $0.sharesGrant(with: record) }) else {
+                throw PairingSecrets.Failure.invalid
+            }
+            guard let root else { throw PairingSecrets.Failure.invalid }
+            let revoked = saved.filter { $0.state == "revoking" && $0.sharesGrant(with: record) }
+            for item in revoked {
+                guard root.detachDevice(route: item.id) else {
+                    message = "Ключ SSH удалён. Повторите проверку, чтобы удалить профиль маршрута из Keychain."
+                    return
+                }
+            }
+            let updated = saved.filter { !($0.state == "revoking" && $0.sharesGrant(with: record)) }
+            try PairingSecrets.save(updated)
+            devices=updated;revokingID=nil;revokeCommand=nil;authorizedKeys=authorized;authorizationCheckedAt=Date()
             message="Выделенный SSH-ключ удалён, маршрут Host остановлен. Маршрут Relay удаляется администратором либо по сроку TTL; он не заменяет проверку ключа SSH."
         }catch{message="Не удалось подтвердить отзыв SSH-ключа. Доступ не отмечен полностью отозванным."}
     }
@@ -358,7 +449,13 @@ private final class PairingFrames: @unchecked Sendable {
            let data=try? Data(contentsOf:request),let object=try? JSONSerialization.jsonObject(with:data) as? [String:Any],let id=object["id"] as? String,
            let authorized=try? String(contentsOfFile:"/etc/ssh/zvyaz/authorized_keys",encoding:.utf8),authorized.contains(key+" zvyaz-device:"+id) {
             let pending=RegisteredDevice(id:route,fingerprint:fingerprint,expires:expiry,approvalID:id,publicKey:key,state:"revoking",issuerReservation:issuerReservation,issuerInstallation:issuerInstallation)
-            if (try? PairingSecrets.save(devices+[pending])) != nil {devices.append(pending)}
+            do {
+                try PairingSecrets.save(devices + [pending])
+                devices.append(pending)
+                NotificationCenter.default.post(name:.oriumLANPermissionChanged,object:nil)
+            } catch {
+                message = "Ключ установлен, но запись об отзыве не сохранена. Проверьте разрешение SSH вручную."
+            }
         }
         issuerReservation=nil;issuerInstallation=nil
         generation = UUID(); try? input?.close(); input = nil
@@ -370,6 +467,12 @@ struct MacPairingPanel: View {
     @ObservedObject var root: HelperController
     @StateObject private var model = MacPairingModel()
     @StateObject private var issuer=QRIssuerController()
+    @State private var renameDevice:RegisteredDevice?
+    @State private var newName=""
+    @State private var newKind:RegisteredDevice.Kind = .unknown
+    @State private var showRename=false
+    @State private var showRevoke=false
+    @State private var revokeDevice:RegisteredDevice?
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Новое устройство через QR").font(.title2.bold())
@@ -378,23 +481,61 @@ struct MacPairingPanel: View {
             if let fingerprint = model.fingerprint { Text(fingerprint).font(.body.monospaced()).textSelection(.enabled) }
             if let command = model.command { Text(command).font(.caption.monospaced()).textSelection(.enabled) }
             if model.fingerprint != nil && model.running && !model.awaitingDelivery {
-                Button(model.command == nil ? "Fingerprint совпадает — выдать профиль повторно" : "Ключ установлен и fingerprint совпадает — подтвердить") {Task{await model.approve()}}.disabled(!root.running || model.approving || issuer.busy)
+                Button(model.command == nil ? "Отпечаток совпадает — выдать профиль повторно" : "Ключ установлен, отпечаток совпадает — подтвердить") {Task{await model.approve()}}.disabled(!root.running || model.approving || issuer.busy)
             }
             Button(model.preparing ? "Создаю приглашение…":"Создать QR-приглашение"){Task{await model.generate(using:issuer)}}.buttonStyle(.borderedProminent).disabled(model.running || model.preparing || issuer.busy || model.devices.count>=3 || !root.running)
-            DisclosureGroup("Однократная настройка выдачи приглашений"){QRIssuerSetupPanel(issuer:issuer).disabled(model.running || model.preparing)}
-            DisclosureGroup("Ручная подготовка для администратора") {HStack { Button("Импортировать подготовку приглашения…") { model.importPreparation() }.disabled(model.running || model.preparing || issuer.busy || model.devices.count >= 3); if model.running { Button("Отменить", role: .cancel) { model.stop() } } }}
+            DisclosureGroup("Настройка выдачи приглашений"){QRIssuerSetupPanel(issuer:issuer).disabled(model.running || model.preparing)}
+            DisclosureGroup("Для администратора") {HStack { Button("Импортировать подготовку приглашения…") { model.importPreparation() }.disabled(model.running || model.preparing || issuer.busy || model.devices.count >= 3); if model.running { Button("Отменить", role: .cancel) { model.stop() } } }}
             if model.running {Button("Отменить приглашение",role:.cancel){model.stop()}}
             Text("Создание маршрутов ограничено отдельным серверным разрешением. Закрытие этого раздела отменяет незавершённое приглашение. Остановка основного помощника также останавливает маршруты добавленных устройств.").font(.caption).foregroundStyle(.secondary)
             if let command=model.revokeCommand {Text(command).font(.caption.monospaced()).textSelection(.enabled);Button("Ключ отозван — проверить"){model.confirmRevoke()}}
-            ForEach(model.devices) { device in
-                VStack(alignment:.leading,spacing:10) {
-                    Text(device.fingerprint).font(.caption.monospaced())
-                    Text("Срок: \(device.expires.formatted(date:.abbreviated,time:.shortened))").font(.caption)
-                    Text(device.state=="revoking" ? "Отзыв ожидает удаления SSH-ключа":device.state=="awaiting-profile" ? "Ключ разрешён, получение профиля не подтверждено":"Доверенное устройство").font(.caption).foregroundStyle(.secondary)
-                    Button(device.state=="revoking" ? "Продолжить отзыв":"Отозвать доступ…",role:.destructive){model.beginRevoke(device)}
+            Divider()
+            HStack {
+                Text("Доверенные устройства · \(model.devices.count)/3").font(.title2.bold())
+                Spacer()
+                Button("Проверить SSH-ключи"){model.refreshDevices()}
+            }
+            if !model.devices.isEmpty {
+                Text("Переименование не меняет ключ и срок доступа. Для замены ключа создайте новое приглашение, проверьте подключение и отзовите прежний ключ.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            if model.devices.isEmpty {Text("Устройств пока нет.").foregroundStyle(.secondary)}
+            if !model.devices.isEmpty {
+            TimelineView(.periodic(from:.now,by:30)) {context in
+                ForEach(model.devices) { device in
+                    VStack(alignment:.leading,spacing:10) {
+                        HStack {
+                            Label(device.displayName,systemImage:device.kind.symbol).font(.headline)
+                            Spacer()
+                            Button("Изменить…"){newName=device.name ?? "";newKind=device.kind;renameDevice=device;showRename=true}
+                        }
+                        Text(device.kind == .unknown ? "Тип: не указан" : "Тип: \(device.kind.title) · указан владельцем").font(.caption).foregroundStyle(.secondary)
+                        Text("SSH-ключ устройства").font(.caption).foregroundStyle(.secondary)
+                        Text(device.fingerprint).font(.caption.monospaced()).textSelection(.enabled)
+                        Text("\(device.matchesStoredGrant(model.authorizedKeys) ? "Срок в записи SSH-ключа" : "Сохранённый срок · не подтверждён"): \(device.expiryText)").font(.caption)
+                        Text(device.status(now:context.date,authorized:model.authorizedKeys)).font(.caption).foregroundStyle(device.state == "revoking" || device.expires<=context.date ? Color.orange:Color.secondary)
+                        if let checked=model.authorizationCheckedAt {Text("Файл ключей проверен: \(RegisteredDevice.formattedDate(checked))").font(.caption).foregroundStyle(.secondary)}
+                        Text("Подключение: нет данных. Наличие записи ключа не подтверждает, что устройство онлайн.").font(.caption).foregroundStyle(.secondary)
+                        Button(device.state=="revoking" ? "Продолжить отзыв…":"Отозвать доступ…",role:.destructive){revokeDevice=device;showRevoke=true}
+                    }.padding(14).background(.quaternary,in:RoundedRectangle(cornerRadius:12))
                 }
             }
-        }.onAppear { model.restore(root: root,issuer:issuer) }.onDisappear { model.stop() }
+            Text("Отзыв останавливает маршрут устройства и все текущие LAN-соединения ORIUM. Удаление SSH-ключа требует отдельной команды владельца. Сторонние прямые SSH-сеансы эта панель не завершает. Истечение срока не продлевается автоматически.").font(.callout).foregroundStyle(.secondary)
+            }
+
+        }.sheet(isPresented:$showRename) {
+            VStack(alignment:.leading,spacing:16) {
+                Text("Сведения об устройстве").font(.title2.bold())
+                TextField("Название (необязательно)",text:$newName)
+                Picker("Тип устройства",selection:$newKind){ForEach(RegisteredDevice.Kind.allCases){kind in Text(kind.title).tag(kind)}}
+                Text("Название и тип задаёт владелец. По SSH-ключу нельзя определить модель телефона или его присутствие в сети.").font(.caption).foregroundStyle(.secondary)
+                HStack {Button("Отмена"){showRename=false;renameDevice=nil};Spacer();Button("Сохранить"){if let device=renameDevice {model.edit(device,name:newName,kind:newKind)};showRename=false;renameDevice=nil}}
+            }.padding(24).frame(width:430)
+        }.confirmationDialog("Отозвать доступ устройства?",isPresented:$showRevoke,titleVisibility:.visible) {
+            Button("Остановить маршрут и подготовить отзыв",role:.destructive){if let device=revokeDevice {model.beginRevoke(device)};revokeDevice=nil}
+            Button("Отмена",role:.cancel){revokeDevice=nil}
+        } message: {Text("Будут прерваны маршрут этого устройства и текущие LAN-соединения ORIUM. Затем выполните показанную команду удаления SSH-ключа и нажмите «Проверить».")}
+        .onAppear { model.restore(root: root,issuer:issuer) }.onDisappear { model.stop() }
             .onReceive(root.$running) { running in if !running { model.stop() } }
     }
 }
