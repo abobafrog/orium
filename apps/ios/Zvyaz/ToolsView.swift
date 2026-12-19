@@ -175,6 +175,7 @@ struct ToolDestination: View {
     }
 }
 struct ConnectionHistoryView: View {
+    @Environment(\.locale) private var locale
     @ObservedObject var store: HistoryStore
     @State private var search = ""
     @State private var confirm = false
@@ -189,7 +190,7 @@ struct ConnectionHistoryView: View {
             if let error = store.storageError { Text(error) }
             if store.history.records.isEmpty { Text(L("No Events Yet")) }
             ForEach(store.history.records.reversed().filter { search.isEmpty || $0.title.localizedCaseInsensitiveContains(search) }) { record in
-                VStack(alignment: .leading) { Text(record.title); Text(record.time.formatted(date: .abbreviated, time: .standard)).font(.caption.monospaced()).foregroundStyle(.secondary) }
+                VStack(alignment: .leading) { Text(record.title); Text(record.time.formatted(Date.FormatStyle(date: .abbreviated, time: .standard).locale(locale))).font(.caption.monospaced()).foregroundStyle(.secondary) }
             }
         }.navigationTitle(L("Connection History")).navigationBarTitleDisplayMode(.inline).searchable(text: $search, prompt: L("Search events"))
             .onAppear { store.prune() }

@@ -41,6 +41,7 @@ private enum MacSection: String, CaseIterable, Identifiable {
     var symbol: String { switch self { case .overview: "square.grid.2x2"; case .monitor: "chart.xyaxis.line"; case .devices: "iphone"; case .security: "lock.shield"; case .diagnostics: "waveform.path.ecg"; case .settings: "slider.horizontal.3" } }
 }
 private struct MacWorkspace: View {
+    @Environment(\.locale) private var locale
     @StateObject private var lan=LANHostController()
     @ObservedObject var git:GitAccessController
     @ObservedObject var screen:ScreenPreviewController
@@ -106,7 +107,7 @@ private struct MacWorkspace: View {
                     case .settings:
                         card {
                             LanguagePicker()
-                            Picker(L("Appearance (alternate)"), selection: $appearance) { Text(L("System (alternate) (alternate)")).tag("system"); Text(L("Dark (alternate)")).tag("dark"); Text(L("Light (alternate)")).tag("light") }.pickerStyle(.segmented)
+                            Picker(L("Appearance (alternate)"), selection: $appearance) { Text(L("System (alternate) (alternate)")).tag("system"); Text(L("Dark (alternate)")).tag("dark"); Text(L("Light (alternate)")).tag("light") }.pickerStyle(.segmented).id(locale.identifier)
                         }
                         HelperPanel(helper: helper)
                         LANHostPanel(controller:lan)

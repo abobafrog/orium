@@ -17,28 +17,38 @@ ORIUM — нативное приложение с открытым исходн
 
 ## Интерфейс
 
-<p align="center">
-  <a href="./docs/assets/screenshots/home.png"><img width="31%" src="./docs/assets/screenshots/home.png" alt="Первое подключение"></a>
-  <a href="./docs/assets/screenshots/terminal.png"><img width="31%" src="./docs/assets/screenshots/terminal.png" alt="Настройки терминала"></a>
-  <a href="./docs/assets/screenshots/files.png"><img width="31%" src="./docs/assets/screenshots/files.png" alt="Загрузка по SFTP"></a>
-</p>
+**Русский** · [Посмотреть интерфейс на английском](./README.md#screenshots)
 
 <p align="center">
-  <a href="./docs/assets/screenshots/memory.png"><img width="31%" src="./docs/assets/screenshots/memory.png" alt="Расход памяти"></a>
-  <a href="./docs/assets/screenshots/tools.png"><img width="31%" src="./docs/assets/screenshots/tools.png" alt="Инструменты"></a>
-  <a href="./docs/assets/screenshots/projects.png"><img width="31%" src="./docs/assets/screenshots/projects.png" alt="Локальные проекты"></a>
+  <a href="./docs/assets/screenshots/home.png"><img width="31%" src="./docs/assets/screenshots/home.png" alt="Подключение компьютера"></a>
+  <a href="./docs/assets/screenshots/terminal.png"><img width="31%" src="./docs/assets/screenshots/terminal.png" alt="Настройки терминала"></a>
+  <a href="./docs/assets/screenshots/files.png"><img width="31%" src="./docs/assets/screenshots/files.png" alt="Файлы SFTP"></a>
 </p>
+
+<p align="center">Подключение компьютера · Настройки терминала · Файлы SFTP</p>
+
+<p align="center">
+  <a href="./docs/assets/screenshots/projects.png"><img width="31%" src="./docs/assets/screenshots/projects.png" alt="Локальные проекты"></a>
+  <a href="./docs/assets/screenshots/tools.png"><img width="31%" src="./docs/assets/screenshots/tools.png" alt="Инструменты"></a>
+  <a href="./docs/assets/screenshots/settings.png"><img width="31%" src="./docs/assets/screenshots/settings.png" alt="Язык и оформление"></a>
+</p>
+
+<p align="center">Локальные проекты · Инструменты · Язык и оформление</p>
 
 <details>
-<summary>Посмотреть ORIUM Host для macOS</summary>
+<summary>ORIUM Host на macOS</summary>
 
 ![ORIUM Host](./docs/assets/screenshots/host.png)
 
 </details>
 
-*Снимки сделаны в iOS Simulator и на изолированных экранах SwiftUI. Передача файла и показатели памяти показаны на тестовых данных.*
+*Снимки сделаны в симуляторе iOS и в изолированном окне Host на macOS.*
 
-**Язык.** На iPhone и в Host для macOS откройте «Настройки → Язык». По умолчанию используется язык системы, для неподдерживаемых языков — английский. Выбор сохраняется. Окно Host для Windows и сообщения CLI для Linux поддерживают русский и английский. Перед запуском можно задать переменную окружения `ORIUM_LANGUAGE=ru` или `ORIUM_LANGUAGE=en`. Техническая диагностика может оставаться на английском.
+### Язык
+
+На iPhone и Mac откройте **Настройки → Язык** и выберите **Системный**, **English** или **Русский**. ORIUM запомнит выбор. Если язык системы не поддерживается, приложение откроется на английском.
+
+Окно Host в Windows и сообщения командной строки в Linux используют язык системы. Чтобы изменить его для ORIUM, перед запуском задайте `ORIUM_LANGUAGE=ru` или `ORIUM_LANGUAGE=en`. Часть технических сообщений остаётся на английском.
 
 ## Возможности
 

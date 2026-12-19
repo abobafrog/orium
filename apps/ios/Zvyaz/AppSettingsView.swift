@@ -2,6 +2,7 @@ import SwiftUI
 
 /// App-wide settings deliberately has no selected-host model or credentials.
 struct AppSettingsView:View {
+    @Environment(\.locale) private var locale
     let openDevices: () -> Void
     @AppStorage("appearance") private var appearance=ZTheme.system.rawValue
     @AppStorage("terminal.palette") private var palette=TerminalPalette.zvyaz.rawValue
@@ -10,7 +11,13 @@ struct AppSettingsView:View {
         Form {
             Section { LanguagePicker() }
             Section(L("Appearance")) {
-                Picker(L("App Theme"),selection:$appearance){ForEach(ZTheme.allCases){Text($0.title).tag($0.rawValue)}}.accessibilityIdentifier("appearance.picker")
+                Picker(L("App Theme"), selection: $appearance) {
+                    ForEach(ZTheme.allCases) { theme in
+                        Text(verbatim: theme.title).tag(theme.rawValue)
+                    }
+                }
+                .id(locale.identifier)
+                .accessibilityIdentifier("appearance.picker")
             }
             Section(L("Terminal")) {
                 Picker(L("Color Scheme"),selection:$palette){ForEach(TerminalPalette.allCases){Text($0.title).tag($0.rawValue)}}

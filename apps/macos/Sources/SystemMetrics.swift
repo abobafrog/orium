@@ -55,10 +55,10 @@ struct SystemMetricsPanel: View {
                 LazyVGrid(columns:[GridItem(.adaptive(minimum:135,maximum:190))],spacing:20) {
                     if let cpu = current.cpu {MetricRing(title:"CPU",value:cpu.total.busy,center:String(format:"%.0f%%",cpu.total.busy),detail:L("Overall Usage"),color:.blue)}
                     if let memory = current.memory, memory.total_bytes > 0 {
-                        MetricRing(title:L("Compressed RAM"),value:Double(memory.compressed_bytes)/Double(memory.total_bytes)*100,center:ByteCountFormatter.string(fromByteCount:Int64(clamping:memory.compressed_bytes),countStyle:.binary),detail:L("Share of Physical RAM"),color:.purple)
+                        MetricRing(title:L("Compressed RAM"),value:Double(memory.compressed_bytes)/Double(memory.total_bytes)*100,center:AppLanguage.byteString(fromByteCount:Int64(clamping:memory.compressed_bytes),countStyle:.binary),detail:L("Share of Physical RAM"),color:.purple)
                     }
                     if let disk = current.root_disk, disk.total_bytes > 0 {
-                        MetricRing(title:L("Free Space"),value:Double(disk.available_bytes)/Double(disk.total_bytes)*100,center:ByteCountFormatter.string(fromByteCount:Int64(clamping:disk.available_bytes),countStyle:.binary),detail:L("Available to Account"),color:.teal)
+                        MetricRing(title:L("Free Space"),value:Double(disk.available_bytes)/Double(disk.total_bytes)*100,center:AppLanguage.byteString(fromByteCount:Int64(clamping:disk.available_bytes),countStyle:.binary),detail:L("Available to Account"),color:.teal)
                     }
                     if let charge = current.battery?.charge_percent {MetricRing(title:L("Battery (alternate)"),value:charge,center:String(format:"%.0f%%",charge),detail:current.battery?.charging == true ? L("Charging") : L("Battery Level"),color:.green)}
                 }.padding(.vertical,8)
@@ -85,7 +85,7 @@ struct SystemMetricsPanel: View {
                     NativeMemoryPanel(memory:memory,samples:samples,live:live,onMemoryCleanup:onMemoryCleanup)
                 }
                 if section=="overview",let memory=current.memory {
-                    Button{section="memory"}label:{HStack(spacing:14){Image(systemName:"memorychip").font(.title2).foregroundStyle(.purple);VStack(alignment:.leading,spacing:5){Text(L("Mac Memory")).font(.headline);Text(L("RAM %@ · Details and charts", "\(ByteCountFormatter.string(fromByteCount:Int64(clamping:memory.total_bytes),countStyle:.binary))")).font(.caption).foregroundStyle(.secondary)};Spacer();Image(systemName:"chevron.right").font(.caption)}.padding(18).background(Color.purple.opacity(0.045),in:RoundedRectangle(cornerRadius:20))}.buttonStyle(.plain)
+                    Button{section="memory"}label:{HStack(spacing:14){Image(systemName:"memorychip").font(.title2).foregroundStyle(.purple);VStack(alignment:.leading,spacing:5){Text(L("Mac Memory")).font(.headline);Text(L("RAM %@ · Details and charts", "\(AppLanguage.byteString(fromByteCount:Int64(clamping:memory.total_bytes),countStyle:.binary))")).font(.caption).foregroundStyle(.secondary)};Spacer();Image(systemName:"chevron.right").font(.caption)}.padding(18).background(Color.purple.opacity(0.045),in:RoundedRectangle(cornerRadius:20))}.buttonStyle(.plain)
                 }
                 if let load = current.load_average, load.count == 3,section=="cpu" { Text(L("Load over 1/5/15 min: %@", "\(load.map { String(format: "%.2f",$0) }.joined(separator: " / "))")).font(.caption.monospaced()) }
                 if let disk = current.root_disk,section=="disk" { Divider(); Text(L("Root Volume")).font(.headline); metric(L("Total"),disk.total_bytes);metric(L("Available to Account"),disk.available_bytes) }
@@ -173,7 +173,7 @@ struct SystemMetricsPanel: View {
         VStack(alignment:.leading,spacing:6){Text("\(title), PID \(value.pid)").font(.subheadline.weight(.semibold));metric("RSS",value.rss_bytes);if let footprint=value.physical_footprint_bytes{metric("Physical Footprint",footprint)};if let cpu=value.cpu_percent {Text("CPU \(cpu,specifier:"%.1f")%").font(.caption.monospaced())};if let threads=value.threads {Text(L("Threads %@", "\(threads)")).font(.caption)}}
     }
     private func metric(_ name: String,_ bytes: UInt64) -> some View {
-        HStack { Text(name); Spacer(); Text(ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .binary)).monospacedDigit() }.font(.callout)
+        HStack { Text(name); Spacer(); Text(AppLanguage.byteString(fromByteCount: Int64(clamping: bytes), countStyle: .binary)).monospacedDigit() }.font(.callout)
     }
 }
 
@@ -280,7 +280,7 @@ struct NativeMemoryPanel:View {
     private var available:UInt64? {memory.available_estimate_bytes.flatMap{$0<=memory.total_bytes ? $0:nil}}
     private var occupiedEstimate:UInt64? {available.map{memory.total_bytes-$0}}
     private var pressure:(String,Color) {switch memory.pressure {case "normal":(L("Normal"),.green);case "warning":(L("Elevated"),.orange);case "critical":(L("Critical"),.red);default:(L("No data"),.secondary)}}
-    private func bytes(_ value:UInt64?)->String {value.map{ByteCountFormatter.string(fromByteCount:Int64(clamping:$0),countStyle:.binary)} ?? "—"}
+    private func bytes(_ value:UInt64?)->String {value.map{AppLanguage.byteString(fromByteCount:Int64(clamping:$0),countStyle:.binary)} ?? "—"}
     var body:some View {
         VStack(alignment:.leading,spacing:20) {
             HStack {Label(L("Memory"),systemImage:"memorychip").font(.title3.weight(.semibold));Spacer();Button{explanation=true}label:{Image(systemName:"info.circle").foregroundStyle(.secondary)}.buttonStyle(.plain).accessibilityLabel(L("Understanding Memory Usage"))}

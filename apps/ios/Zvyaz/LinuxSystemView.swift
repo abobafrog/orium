@@ -9,7 +9,7 @@ struct LinuxSystemView:View {
     @State private var selectedDate:Date?
     private var sample:LinuxMetrics? {model.linuxSamples.last}
     private var current:Bool {model.connected && scenePhase == .active && sample.map{Date().timeIntervalSince($0.date)<15} == true}
-    private func bytes(_ value:UInt64?)->String {value.map{ByteCountFormatter.string(fromByteCount:Int64(clamping:$0),countStyle:.binary)} ?? L("Unavailable")}
+    private func bytes(_ value:UInt64?)->String {value.map{AppLanguage.byteString(fromByteCount:Int64(clamping:$0),countStyle:.binary)} ?? L("Unavailable")}
     private var receive:Double? {let all=sample?.interfaces.filter{$0.name != "lo"}.compactMap(\.receive_per_second) ?? [];return all.isEmpty ? nil:all.reduce(0,+)}
     private var send:Double? {let all=sample?.interfaces.filter{$0.name != "lo"}.compactMap(\.send_per_second) ?? [];return all.isEmpty ? nil:all.reduce(0,+)}
     var body:some View {

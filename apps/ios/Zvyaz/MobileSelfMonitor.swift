@@ -18,8 +18,8 @@ struct MobileSelfMonitorPanel:View {
     var body: some View {
         DisclosureGroup(L("ORIUM Memory"),isExpanded:$expanded) {
             if let value=resources {
-                Text(L("Resident memory on iPhone (RSS) · %@", "\(ByteCountFormatter.string(fromByteCount:Int64(clamping:value.rss),countStyle:.binary))"))
-                Text(L("App footprint · %@", "\(ByteCountFormatter.string(fromByteCount:Int64(clamping:value.footprint),countStyle:.binary))"))
+                Text(L("Resident memory on iPhone (RSS) · %@", "\(AppLanguage.byteString(fromByteCount:Int64(clamping:value.rss),countStyle:.binary))"))
+                Text(L("App footprint · %@", "\(AppLanguage.byteString(fromByteCount:Int64(clamping:value.footprint),countStyle:.binary))"))
             }else{Text(L("Metrics aren’t available yet"))}
         }.font(.body).monospacedDigit()
         .task(id:"\(phase)-\(expanded)"){guard phase == .active,expanded else{return};while !Task.isCancelled {resources=MobileSelfResources.sample();try? await Task.sleep(for:.seconds(5))}}

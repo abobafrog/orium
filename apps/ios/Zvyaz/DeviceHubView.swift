@@ -278,7 +278,7 @@ private struct DeviceCard: View {
             let fresh = sample.map { Date().timeIntervalSince($0.date) <= 25 } ?? false
             metric("CPU", fresh ? sample?.cpu.map { String(format: "%.0f%%", $0.total.busy) } : nil)
             metric(L("Compressed in RAM"), fresh ? sample?.memory.map {
-                ByteCountFormatter.string(fromByteCount: Int64(clamping: $0.compressed_bytes), countStyle: .memory)
+                AppLanguage.byteString(fromByteCount: Int64(clamping: $0.compressed_bytes), countStyle: .memory)
             } : nil)
         } else {
             metric(L("Terminals"), String(model.terminals.filter { $0.state == "connected" }.count))

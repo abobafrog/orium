@@ -177,7 +177,7 @@ private struct FilesBrowser: View {
                 .font(.system(size: 21)).foregroundStyle(entry.kind == "directory" ? ZColor.accent : ZColor.muted).frame(width: 30)
             VStack(alignment: .leading, spacing: 4) {
                 Text(entry.name).font(.subheadline.weight(.medium)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-                Text(entry.kind == "directory" ? L("Folder") : entry.kind == "file" ? entry.size.map { ByteCountFormatter.string(fromByteCount: Int64(clamping: $0), countStyle: .file) } ?? L("File") : L("Link or special file"))
+                Text(entry.kind == "directory" ? L("Folder") : entry.kind == "file" ? entry.size.map { AppLanguage.byteString(fromByteCount: Int64(clamping: $0), countStyle: .file) } ?? L("File") : L("Link or special file"))
                     .font(.caption).foregroundStyle(ZColor.muted)
             }
             if entry.kind == "directory" {

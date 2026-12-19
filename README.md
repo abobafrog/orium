@@ -17,28 +17,38 @@ ORIUM is a native, open-source iPhone app for working on your Mac remotely. Pick
 
 ## Screenshots
 
+**English** · [View the Russian interface](./README.ru.md#интерфейс)
+
 <p align="center">
-  <a href="./docs/assets/screenshots/en/home.png"><img width="31%" src="./docs/assets/screenshots/en/home.png" alt="First connection"></a>
-  <a href="./docs/assets/screenshots/en/terminal.png"><img width="31%" src="./docs/assets/screenshots/en/terminal.png" alt="Terminal preferences"></a>
+  <a href="./docs/assets/screenshots/en/home.png"><img width="31%" src="./docs/assets/screenshots/en/home.png" alt="Connect a computer"></a>
+  <a href="./docs/assets/screenshots/en/terminal.png"><img width="31%" src="./docs/assets/screenshots/en/terminal.png" alt="Terminal settings"></a>
   <a href="./docs/assets/screenshots/en/files.png"><img width="31%" src="./docs/assets/screenshots/en/files.png" alt="SFTP file browser"></a>
 </p>
 
+<p align="center">Connect a computer · Terminal settings · SFTP file browser</p>
+
 <p align="center">
-  <a href="./docs/assets/screenshots/en/settings.png"><img width="31%" src="./docs/assets/screenshots/en/settings.png" alt="Language and appearance settings"></a>
-  <a href="./docs/assets/screenshots/en/tools.png"><img width="31%" src="./docs/assets/screenshots/en/tools.png" alt="Developer tools"></a>
   <a href="./docs/assets/screenshots/en/projects.png"><img width="31%" src="./docs/assets/screenshots/en/projects.png" alt="Local projects"></a>
+  <a href="./docs/assets/screenshots/en/tools.png"><img width="31%" src="./docs/assets/screenshots/en/tools.png" alt="Tools"></a>
+  <a href="./docs/assets/screenshots/en/settings.png"><img width="31%" src="./docs/assets/screenshots/en/settings.png" alt="Language and appearance"></a>
 </p>
 
+<p align="center">Local projects · Tools · Language and appearance</p>
+
 <details>
-<summary>View macOS Host</summary>
+<summary>ORIUM Host on macOS</summary>
 
 ![ORIUM Host](./docs/assets/screenshots/en/host.png)
 
 </details>
 
-*Screenshots show iOS Simulator and an isolated macOS Host view.*
+*Captured in iOS Simulator and an isolated macOS Host window.*
 
-**Language.** On iPhone and macOS Host, choose **Settings → Language**. System follows the device language and falls back to English. Your selection persists across launches. The Windows Host window and Linux CLI messages also support English and Russian. Set `ORIUM_LANGUAGE=en` or `ORIUM_LANGUAGE=ru` before launch to override the system language. Technical diagnostics may still appear in English.
+### Language
+
+On iPhone and macOS, open **Settings → Language** and choose **System**, **English** or **Русский**. ORIUM remembers your choice. System uses English when the device language is unsupported.
+
+The Windows Host window and Linux CLI messages follow the system language. Set `ORIUM_LANGUAGE=en` or `ORIUM_LANGUAGE=ru` before launch to override it. Some technical diagnostics remain in English.
 
 ## Features
 

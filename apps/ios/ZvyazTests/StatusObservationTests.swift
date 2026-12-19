@@ -6,6 +6,14 @@ import ActivityKit
 @testable import Zvyaz
 
 final class StatusObservationTests: XCTestCase {
+    func testByteUnitsFollowAppLanguage() {
+        for style in [ByteCountFormatStyle.Style.binary, .memory, .file] {
+            let bytes: Int64 = 1 << 30
+            XCTAssertTrue(AppLanguage.byteString(fromByteCount: bytes, countStyle: style, language: "en").hasSuffix("GB"))
+            XCTAssertTrue(AppLanguage.byteString(fromByteCount: bytes, countStyle: style, language: "ru").hasSuffix("ГБ"))
+        }
+    }
+
     func testLanguageFallbackAndCatalog() {
         XCTAssertEqual(AppLanguage.resolve("system", preferred: ["ru-RU"]), "ru")
         XCTAssertEqual(AppLanguage.resolve("system", preferred: ["de-DE", "ru"]), "en")

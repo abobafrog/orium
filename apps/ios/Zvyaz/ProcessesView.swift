@@ -54,7 +54,7 @@ private struct RemoteProcessDisplay:Identifiable {
         Array(text.split(separator:"\n").compactMap {line in
             let fields=line.split(maxSplits:3,omittingEmptySubsequences:true,whereSeparator:{$0.isWhitespace})
             guard fields.count==4,UInt32(fields[0]) != nil,let cpu=Double(fields[1]),cpu.isFinite,cpu>=0,let rss=UInt64(fields[2]),rss<=UInt64(Int64.max)/1024 else{return nil}
-            return Self(pid:String(fields[0]),cpu:String(format:"%.1f",cpu),cpuValue:cpu,rss:rss,memory:ByteCountFormatter.string(fromByteCount:Int64(rss*1024),countStyle:.binary),name:String(fields[3]))
+            return Self(pid:String(fields[0]),cpu:String(format:"%.1f",cpu),cpuValue:cpu,rss:rss,memory:AppLanguage.byteString(fromByteCount:Int64(rss*1024),countStyle:.binary),name:String(fields[3]))
         }.prefix(40))
     }
 }

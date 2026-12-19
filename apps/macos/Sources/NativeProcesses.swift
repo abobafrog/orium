@@ -66,7 +66,7 @@ struct NativeProcessesPanel: View {
                         HStack {
                             if let cpu = p.cpu_percent {Text("CPU \(cpu,specifier:"%.1f")%")}
                             else {Text("CPU —")}
-                            Spacer();Text("RSS \(ByteCountFormatter.string(fromByteCount:Int64(clamping:p.rss_bytes),countStyle:.binary))")
+                            Spacer();Text("RSS \(AppLanguage.byteString(fromByteCount:Int64(clamping:p.rss_bytes),countStyle:.binary))")
                         }.font(.caption.monospaced())
                         HStack {Text(p.state);if let threads = p.threads {Text(L("· %@ threads", "\(threads)"))};if let seconds = p.uptime_seconds {Text(L("· %@ min", "\(seconds/60)"))}}.font(.caption2).foregroundStyle(.secondary)
                         if let onTerminate {Button(L("End Process (SIGTERM)"),role:.destructive){onTerminate(p)}.disabled(!connected)}
@@ -128,7 +128,7 @@ struct MemoryRecoveryPanel: View {
                                 HStack(spacing: 12) {
                                     VStack(alignment: .leading, spacing: 5) {
                                         Text(process.name.isEmpty ? L("Unnamed") : process.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                                        Text("PID \(process.pid) · RSS \(ByteCountFormatter.string(fromByteCount: Int64(clamping: process.rss_bytes), countStyle: .binary))").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                        Text("PID \(process.pid) · RSS \(AppLanguage.byteString(fromByteCount: Int64(clamping: process.rss_bytes), countStyle: .binary))").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                                     }
                                     Spacer()
                                     if protected { Image(systemName: "lock.shield").foregroundStyle(.secondary).accessibilityLabel(L("Protected Process")) }

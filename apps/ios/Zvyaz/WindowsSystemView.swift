@@ -6,7 +6,7 @@ struct WindowsSystemView:View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var live=true
     private var sample:WindowsMetrics? {model.windowsSamples.last}
-    private func bytes(_ value:UInt64?)->String {value.map{ByteCountFormatter.string(fromByteCount:Int64(clamping:$0),countStyle:.binary)} ?? L("Unavailable")}
+    private func bytes(_ value:UInt64?)->String {value.map{AppLanguage.byteString(fromByteCount:Int64(clamping:$0),countStyle:.binary)} ?? L("Unavailable")}
     private func percent(_ value:Double?)->String {value.map{String(format:"%.1f%%",$0)} ?? L("Unavailable")}
     var body:some View {
         ZPage {
