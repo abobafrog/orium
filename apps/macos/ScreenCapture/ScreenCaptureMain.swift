@@ -31,7 +31,7 @@ struct ORIUMScreen {
         NSApplication.shared.setActivationPolicy(.accessory)
         let panel=NSPanel(contentRect:NSRect(x:0,y:0,width:330,height:56),styleMask:[.borderless],backing:.buffered,defer:false)
         panel.level = .floating;panel.backgroundColor = .windowBackgroundColor;panel.isOpaque=false;panel.hasShadow=true;panel.center()
-        let label=NSTextField(labelWithString:"ORIUM · снимок для доверенного iPhone")
+        let label = NSTextField(labelWithString: ProcessInfo.processInfo.environment["ORIUM_CAPTURE_LABEL"] ?? "ORIUM · Screenshot for Trusted iPhone")
         label.frame=NSRect(x:18,y:18,width:300,height:20);panel.contentView?.addSubview(label);panel.orderFrontRegardless()
         defer {panel.close()}
         do {

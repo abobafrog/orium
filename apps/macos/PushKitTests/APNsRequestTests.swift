@@ -20,6 +20,11 @@ final class APNsRequestTests:XCTestCase {
         let publicKey=try P256.Signing.PrivateKey(pemRepresentation:config.privateKeyPEM).publicKey
         XCTAssertTrue(publicKey.isValidSignature(signature,for:Data((String(parts[0])+"."+parts[1]).utf8)))
         XCTAssertLessThan(try XCTUnwrap(request.httpBody).count,4096)
+        let payload = try JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any]
+        let aps = try XCTUnwrap(payload?["aps"] as? [String: Any])
+        let alert = try XCTUnwrap(aps["alert"] as? [String: String])
+        XCTAssertEqual(alert["loc-key"], "New monitoring events. Open ORIUM to review them.")
+        XCTAssertNil(alert["body"])
         var production=config;production.production=true
         XCTAssertEqual(try APNsRequest.make(configuration:production).url?.host,"api.push.apple.com")
     }

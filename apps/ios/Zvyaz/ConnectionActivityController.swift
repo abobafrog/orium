@@ -21,7 +21,7 @@ import UIKit
     func start(_ model: ConnectionModel) {
         guard activity == nil, model.connected, UIApplication.shared.applicationState == .active else {return}
         guard ActivityAuthorizationInfo().areActivitiesEnabled else {
-            error="Live Activities запрещены в настройках iOS для ORIUM.";return
+            error=L("Live Activities are disabled for ORIUM in iOS Settings.");return
         }
         let state=Self.content(name:model.displayName,status:model.status,resuming:false,confirmed:model.connectionObservationDate ?? Date(),sample:model.systemSamples.last)
         do {
@@ -33,7 +33,7 @@ import UIKit
                     let state=Self.content(name:name,status:status,resuming:model.connectionRequested,confirmed:date ?? Date(),sample:samples.last)
                     self.enqueue(state,end:status == "disconnected" && !model.connectionRequested)
                 }
-        } catch {self.error="Не удалось показать Live Activity. Проверьте разрешение iOS."}
+        } catch {self.error=L("Couldn’t show the Live Activity. Check your iOS permissions.")}
     }
     static func content(name:String,status:String,resuming:Bool,confirmed:Date,sample:SystemMetrics?=nil)->ConnectionActivityAttributes.ContentState {
         var value=ConnectionActivityAttributes.ContentState(name:String(name.prefix(80)),phase:status == "disconnected" && resuming ? "paused":status,confirmedAt:confirmed)

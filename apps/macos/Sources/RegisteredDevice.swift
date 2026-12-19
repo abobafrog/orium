@@ -17,11 +17,11 @@ extension RegisteredDevice {
     enum Kind:String,CaseIterable,Identifiable {
         case unknown,iphone,ipad
         var id:String {rawValue}
-        var title:String {switch self {case .unknown:"Тип не указан";case .iphone:"iPhone";case .ipad:"iPad"}}
+        var title:String {switch self {case .unknown:L("Unspecified");case .iphone:"iPhone";case .ipad:"iPad"}}
         var symbol:String {switch self {case .unknown:"questionmark.circle";case .iphone:"iphone";case .ipad:"ipad"}}
     }
     var kind:Kind {Kind(rawValue:deviceKind ?? "") ?? .unknown}
-    var displayName:String {name?.isEmpty == false ? name! : kind == .unknown ? "Устройство":kind.title}
+    var displayName:String {name?.isEmpty == false ? name! : kind == .unknown ? L("Device"):kind.title}
     func matchesStoredGrant(_ authorized:String?)->Bool {
         guard let authorized,let key=publicKey,let marker=approvalID else{return false}
         return PairingGrantPolicy.matches(publicKey:key,approvalID:marker,expires:expires,authorized:authorized)
@@ -50,16 +50,16 @@ extension RegisteredDevice {
     }
 
     func status(now:Date,authorized:String?)->String {
-        if state == "preparing" { return "Сопряжение прервано. Повторите его или отзовите доступ." }
-        if state == "revoking" {return "Отзыв не завершён: удаление SSH-ключа не подтверждено"}
-        guard authorized != nil else{return "Файл SSH-ключей не проверен"}
-        guard matchesStoredGrant(authorized) else{return "Совпадающая запись SSH-ключа не найдена"}
-        if expires<=now {return "Срок в записи SSH-ключа истёк"}
-        return state == "awaiting-profile" ? "Запись ключа совпадает; получение профиля не подтверждено":"Запись SSH-ключа и срок совпадают"
+        if state == "preparing" { return L("Pairing interrupted. Try again or revoke access.") }
+        if state == "revoking" {return L("Revocation incomplete. SSH key removal unconfirmed.")}
+        guard authorized != nil else{return L("SSH key file not verified")}
+        guard matchesStoredGrant(authorized) else{return L("No matching SSH key entry")}
+        if expires<=now {return L("SSH key entry expired")}
+        return state == "awaiting-profile" ? L("Key entry matches. Profile delivery unconfirmed."):L("SSH key and expiration match")
     }
     var expiryText:String {Self.formattedDate(expires)}
     static func formattedDate(_ date:Date)->String {
-        let formatter=DateFormatter();formatter.locale=Locale(identifier:"ru_RU");formatter.timeZone = .current
+        let formatter=DateFormatter();formatter.locale=AppLanguage.locale;formatter.timeZone = .current
         formatter.dateFormat="dd.MM.yyyy, HH:mm (zzz)"
         return formatter.string(from:date)
     }

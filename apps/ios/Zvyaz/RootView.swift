@@ -3,6 +3,12 @@ import SwiftUI
 enum ZDestination: Hashable { case home, terminal, projects, tools, settings }
 
 struct RootView: View {
+    @Environment(\.locale) private var locale
+
+    private func tabTitle(_ key: String) -> String {
+        AppLanguage.translation(key, language: locale.language.languageCode?.identifier ?? "en")
+    }
+
     @ObservedObject var model: ConnectionModel
     @ObservedObject var hub: DeviceHub
     @State private var selection = ZDestination.home
@@ -16,7 +22,7 @@ struct RootView: View {
                 DeviceHubView(hub: hub, model: model)
                     .toolbar { ToolbarItem(placement: .topBarLeading) { paletteButton } }
             }
-            .tabItem { Label("Устройства", systemImage: "desktopcomputer") }.tag(ZDestination.home)
+            .tabItem { Label(tabTitle("Devices"), systemImage: "desktopcomputer") }.tag(ZDestination.home)
             NavigationStack {
                 VStack(spacing: 0) {
                     if !terminalFullscreen {
@@ -25,7 +31,7 @@ struct RootView: View {
                     TerminalScreen(model: model, fullscreen: $terminalFullscreen)
                 }
             }
-            .tabItem { Label("Терминал", systemImage: "terminal") }.tag(ZDestination.terminal)
+            .tabItem { Label(tabTitle("Terminal"), systemImage: "terminal") }.tag(ZDestination.terminal)
             NavigationStack {
                 ProjectsView(model: model)
                     .toolbar {
@@ -33,7 +39,7 @@ struct RootView: View {
                         ToolbarItem(placement: .topBarTrailing) { paletteButton }
                     }
             }
-            .tabItem { Label("Проекты", systemImage: "square.stack.3d.up") }.tag(ZDestination.projects)
+            .tabItem { Label(tabTitle("Projects"), systemImage: "square.stack.3d.up") }.tag(ZDestination.projects)
             NavigationStack {
                 ToolsView(model: model, onNavigate: navigate, openPalette: { palette = true })
                     .toolbar {
@@ -41,9 +47,9 @@ struct RootView: View {
                         ToolbarItem(placement: .topBarTrailing) { paletteButton }
                     }
             }
-            .tabItem { Label("Инструменты", systemImage: "wrench.and.screwdriver") }.tag(ZDestination.tools)
+            .tabItem { Label(tabTitle("Tools"), systemImage: "wrench.and.screwdriver") }.tag(ZDestination.tools)
             NavigationStack { AppSettingsView { selection = .home } }
-                .tabItem { Label("Настройки", systemImage: "gearshape") }.tag(ZDestination.settings)
+                .tabItem { Label(tabTitle("Settings"), systemImage: "gearshape") }.tag(ZDestination.settings)
         }
         .sheet(isPresented: $palette) {
             NavigationStack {
@@ -52,7 +58,7 @@ struct RootView: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 HStack {
                     Spacer()
-                    Button("Закрыть") { palette = false }.frame(minHeight: 44)
+                    Button(L("Close")) { palette = false }.frame(minHeight: 44)
                 }.padding(.horizontal, 18).background(.bar)
             }
         }
@@ -67,15 +73,15 @@ struct RootView: View {
         Menu {
             ForEach(hub.registry.devices) { record in
                 Button { hub.select(record.id) } label: {
-                    if hub.registry.selected == record.id { Label(record.name, systemImage: "checkmark") }
-                    else { Text(record.name) }
+                    if hub.registry.selected == record.id { Label(record.localizedName, systemImage: "checkmark") }
+                    else { Text(record.localizedName) }
                 }
             }
-            Button("Устройства") { selection = .home }
+            Button(L("Devices")) { selection = .home }
         } label: {
             HStack(spacing: 5) {
                 Circle().fill(model.connected ? ZColor.success : ZColor.muted).frame(width: 7, height: 7)
-                Text(hub.selectedRecord.name).font(.subheadline.weight(.medium)).lineLimit(1)
+                Text(hub.selectedRecord.localizedName).font(.subheadline.weight(.medium)).lineLimit(1)
                 Image(systemName: "chevron.down").font(.caption2)
             }.foregroundStyle(ZColor.ink).frame(maxWidth: pickerWidth, minHeight: 44, alignment: .leading)
         }.accessibilityIdentifier("device.switcher").accessibilityValue(model.statusLabel)
@@ -83,6 +89,6 @@ struct RootView: View {
 
     private var paletteButton: some View {
         Button { palette = true } label: { Image(systemName: "magnifyingglass").frame(minWidth: 36, minHeight: 44) }
-            .accessibilityLabel("Командная палитра").keyboardShortcut("k", modifiers: .command)
+            .accessibilityLabel(L("Command Palette")).keyboardShortcut("k", modifiers: .command)
     }
 }

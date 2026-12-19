@@ -25,40 +25,40 @@ struct PairingView: View {
     }
     var body: some View {
         List {
-            Section("1. На Mac") {
-                Text("Создайте QR-код в ORIUM Host.")
+            Section(L("1. On your Mac")) {
+                Text(L("Create a QR code in ORIUM Host."))
             }
-            Section("2. На iPhone") {
+            Section(L("2. On your iPhone")) {
                 if model.profile.private_key.isEmpty {
-                    Text("Mac узнает этот iPhone по ключу.")
-                    Button("Создать ключ на iPhone") { Task { await model.generateIdentity() } }
+                    Text(L("Your Mac identifies this iPhone by its key."))
+                    Button(L("Create Key on iPhone")) { Task { await model.generateIdentity() } }
                         .disabled(busy || model.connectionRequested)
                 }
                 if let error = model.error { Text(error).foregroundStyle(.red) }
-                Button("Сканировать QR-код") { scanning = true }.accessibilityIdentifier("pairing.scan").disabled(busy || model.active || model.profile.private_key.isEmpty || fingerprint == nil || !PairingScanner.supported)
-                if !PairingScanner.supported { Text("Сканер недоступен. Нужен поддерживаемый iPhone и разрешение камеры в настройках iOS.").font(.caption) }
-                if model.active { Text("Сначала отключитесь от текущего компьютера. Сохранённый профиль не меняется до успешного получения нового.").font(.caption) }
+                Button(L("Scan QR Code (alternate)")) { scanning = true }.accessibilityIdentifier("pairing.scan").disabled(busy || model.active || model.profile.private_key.isEmpty || fingerprint == nil || !PairingScanner.supported)
+                if !PairingScanner.supported { Text(L("Scanner unavailable. Use a supported iPhone and allow camera access in iOS Settings.")).font(.caption) }
+                if model.active { Text(L("Disconnect from the current computer first. Your saved profile stays in place until you receive a new one.")).font(.caption) }
             }
-            if let fingerprint { Section("3. Сверьте код на Mac и iPhone") { Text(fingerprint).font(.caption.monospaced()).textSelection(.enabled) } }
-            if busy { Section { ProgressView("Ожидание разрешения на Mac…"); Text("Сверьте код и подтвердите запрос на Mac в течение 5 минут.").font(.caption); Button("Отменить", role: .cancel) { cancel(); message = "Сопряжение отменено. Прежний профиль сохранён." } } }
+            if let fingerprint { Section(L("3. Compare the codes on both devices")) { Text(fingerprint).font(.caption.monospaced()).textSelection(.enabled) } }
+            if busy { Section { ProgressView(L("Waiting for approval on Mac…")); Text(L("Compare the codes and approve the request on your Mac within 5 minutes.")).font(.caption); Button(L("Cancel"), role: .cancel) { cancel(); message = L("Pairing canceled. Your previous profile was kept.") } } }
             if let message { Text(message).textSelection(.enabled) }
-        }.navigationTitle("Подключение по QR").navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle(L("Pair with QR Code")).navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $scanning) {
                 ZStack(alignment: .topTrailing) {
-                    PairingScanner(scanned: { text in scanning = false; pair(text) }, failed: { scanning = false; message = "Не удалось открыть камеру. Проверьте разрешение iOS." })
-                    Button("Закрыть") { scanning = false }.padding().background(.regularMaterial)
+                    PairingScanner(scanned: { text in scanning = false; pair(text) }, failed: { scanning = false; message = L("Couldn’t open the camera. Check camera access in Settings.") })
+                    Button(L("Close")) { scanning = false }.padding().background(.regularMaterial)
                 }
             }
-            .confirmationDialog("Сохранить полученное подключение?",isPresented:$confirmProfile, titleVisibility: .visible) {
-                Button("Сохранить профиль") {
+            .confirmationDialog(L("Save This Connection?"),isPresented:$confirmProfile, titleVisibility: .visible) {
+                Button(L("Save Profile")) {
                     if var data=receivedProfile {model.importProfile(data);data.resetBytes(in:0..<data.count)}
                     receivedProfile=nil
-                    message=model.error == nil ? "Профиль сохранён. Проверьте подключение и терминал.":"Профиль не импортирован. Прежние данные сохранены."
+                    message=model.error == nil ? L("Profile saved. Check the connection and terminal."):L("Profile not imported. Your existing data is unchanged.")
                 }
-                Button("Отмена",role:.cancel){clearReceived();message="Прежний профиль сохранён."}
-            } message: {Text("Профиль относится к выбранной записи устройства. Если здесь уже настроен другой компьютер, отмените и сначала добавьте отдельное устройство на главном экране. Ключ iPhone сохраняется.")}
+                Button(L("Cancel (alternate)"),role:.cancel){clearReceived();message=L("Your previous profile was kept.")}
+            } message: {Text(L("This profile belongs to the selected device. If another computer is set up here, cancel and add a separate device on the Home screen first. Your iPhone key will be kept."))}
             .onDisappear { cancel() }
-            .onChange(of: scenePhase) { _, value in if value == .background { let interrupted = busy; scanning = false; cancel(); if interrupted { message = "Сопряжение остановлено после сворачивания приложения. Уже подтверждённый ключ сохранён на Mac. Создайте новый QR и повторите с тем же ключом iPhone." } } }
+            .onChange(of: scenePhase) { _, value in if value == .background { let interrupted = busy; scanning = false; cancel(); if interrupted { message = L("Pairing stopped when ORIUM went into the background. Your Mac keeps any key you already approved. Create a new QR code and try again with the same iPhone key.") } } }
     }
     private func clearReceived() {
         if receivedProfile != nil {receivedProfile!.resetBytes(in:0..<receivedProfile!.count)}
@@ -80,7 +80,7 @@ struct PairingView: View {
         guard !model.active, !busy else { return }
         let invitation: PairingInvitation
         do { invitation = try PairingInvitation.decodeQR(text) }
-        catch { message = "Неверный или истёкший QR. Создайте новое приглашение в ORIUM Host и проверьте часы устройств."; return }
+        catch { message = L("Invalid or expired QR code. Create a new invitation in ORIUM Host and check both devices’ clocks."); return }
         busy = true; message = nil
         previousIdleTimer = UIApplication.shared.isIdleTimerDisabled
         UIApplication.shared.isIdleTimerDisabled = true
@@ -89,18 +89,18 @@ struct PairingView: View {
         deadlineJob = Task { @MainActor in
             do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
             guard generation == token, busy else { return }
-            cancel(); message = "Истёк срок приглашения. Создайте новый QR; прежний профиль и ключ iPhone сохранены."
+            cancel(); message = L("Invitation expired. Create a new QR code. Your previous profile and iPhone key were kept.")
         }
         job = Task { @MainActor in
             defer { if generation == token { if handle != 0 { zvyaz_pairing_close(handle); handle = 0 }; busy = false; job = nil; authentication = nil; deadlineJob?.cancel(); deadlineJob = nil; restoreIdleTimer() } }
             do {
                 let context = LAContext(); authentication = context
-                guard try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Сопрячь этот iPhone с компьютером"), !Task.isCancelled, generation == token else { return }
+                guard try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: L("Pair this iPhone with the computer")), !Task.isCancelled, generation == token else { return }
                 struct Request: Encodable { let invitation: PairingInvitation; let private_key: String }
                 var bytes = try JSONEncoder().encode(Request(invitation: invitation, private_key: model.profile.private_key))
                 handle = bytes.withUnsafeBytes { zvyaz_pairing_open($0.bindMemory(to: UInt8.self).baseAddress, $0.count) }
                 bytes.resetBytes(in: 0..<bytes.count)
-                guard handle != 0 else { message = "Не удалось начать сопряжение."; return }
+                guard handle != 0 else { message = L("Couldn’t start pairing."); return }
                 var output = [UInt8](repeating: 0, count: 65536)
                 defer { _ = output.withUnsafeMutableBytes { $0.initializeMemory(as: UInt8.self, repeating: 0) } }
                 while !Task.isCancelled && generation == token {
@@ -108,25 +108,25 @@ struct PairingView: View {
                     let count = zvyaz_pairing_poll(handle, &output, capacity)
                     if count > 0 {
                         receivedProfile=Data(output.prefix(Int(count)));confirmProfile=true
-                        message="ORIUM Host подтвердил запрос. Сохраните полученный профиль или отмените без изменения прежнего."
+                        message=L("ORIUM Host approved the request. Save the new profile or cancel to keep your current profile.")
                         return
                     }
                     if count < 0 {
                         let reason: String
                         switch count {
-                        case -10: reason = "Не удалось установить транспортное соединение с приглашением."
-                        case -11: reason = "Не завершена проверка SSH-ключа приглашения. Проверка не отключалась."
-                        case -12: reason = "Соединение прервалось во время ожидания разрешения Host либо запрос отклонён."
-                        case -13: reason = "Разрешение получено, но передача профиля по SSH не завершилась."
-                        case -14: reason = "Истёк срок приглашения."
-                        default: reason = "Запрос не завершён."
+                        case -10: reason = L("Couldn’t connect using this invitation.")
+                        case -11: reason = L("Couldn’t verify the invitation’s SSH key. Verification remains enabled.")
+                        case -12: reason = L("The connection dropped while waiting for approval, or the host declined the request.")
+                        case -13: reason = L("Approved, but the profile transfer over SSH didn’t finish.")
+                        case -14: reason = L("Invitation expired.")
+                        default: reason = L("Request incomplete.")
                         }
-                        message = "Сопряжение не завершено (\(count)). " + reason + " Прежний профиль сохранён."
+                        message = L("Pairing incomplete (%@). ", "\(count)") + reason + L(" Your previous profile was kept.")
                         return
                     }
                     try await Task.sleep(for: .milliseconds(100))
                 }
-            } catch { if !Task.isCancelled { message = "Подтверждение сопряжения отменено." } }
+            } catch { if !Task.isCancelled { message = L("Pairing confirmation canceled.") } }
         }
     }
 }

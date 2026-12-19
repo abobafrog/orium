@@ -46,7 +46,7 @@ public enum APNsRequest {
         request.setValue(String(Int(now.addingTimeInterval(300).timeIntervalSince1970)),forHTTPHeaderField:"apns-expiration")
         request.setValue("orium-monitor",forHTTPHeaderField:"apns-collapse-id")
         request.setValue("application/json",forHTTPHeaderField:"content-type")
-        request.httpBody=try JSONSerialization.data(withJSONObject:["aps":["alert":["title":"ORIUM","body":"Есть новые события мониторинга. Откройте ORIUM для проверки."],"sound":"default"]])
+        request.httpBody=try JSONSerialization.data(withJSONObject:["aps":["alert":["title":"ORIUM","loc-key":"New monitoring events. Open ORIUM to review them."],"sound":"default"]])
         return request
     }
 }

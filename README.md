@@ -17,26 +17,38 @@ ORIUM is a native, open-source iPhone app for working on your Mac remotely. Pick
 
 ## Screenshots
 
-<p align="center">
-  <a href="./docs/assets/screenshots/home.png"><img width="31%" src="./docs/assets/screenshots/home.png" alt="First connection"></a>
-  <a href="./docs/assets/screenshots/terminal.png"><img width="31%" src="./docs/assets/screenshots/terminal.png" alt="Terminal preferences"></a>
-  <a href="./docs/assets/screenshots/files.png"><img width="31%" src="./docs/assets/screenshots/files.png" alt="SFTP upload"></a>
-</p>
+**English** · [View the Russian interface](./README.ru.md#интерфейс)
 
 <p align="center">
-  <a href="./docs/assets/screenshots/memory.png"><img width="31%" src="./docs/assets/screenshots/memory.png" alt="Memory usage"></a>
-  <a href="./docs/assets/screenshots/tools.png"><img width="31%" src="./docs/assets/screenshots/tools.png" alt="Developer tools"></a>
-  <a href="./docs/assets/screenshots/projects.png"><img width="31%" src="./docs/assets/screenshots/projects.png" alt="Local projects"></a>
+  <a href="./docs/assets/screenshots/en/home.png"><img width="31%" src="./docs/assets/screenshots/en/home.png" alt="Connect a computer"></a>
+  <a href="./docs/assets/screenshots/en/terminal.png"><img width="31%" src="./docs/assets/screenshots/en/terminal.png" alt="Terminal settings"></a>
+  <a href="./docs/assets/screenshots/en/files.png"><img width="31%" src="./docs/assets/screenshots/en/files.png" alt="SFTP file browser"></a>
 </p>
+
+<p align="center">Connect a computer · Terminal settings · SFTP file browser</p>
+
+<p align="center">
+  <a href="./docs/assets/screenshots/en/projects.png"><img width="31%" src="./docs/assets/screenshots/en/projects.png" alt="Local projects"></a>
+  <a href="./docs/assets/screenshots/en/tools.png"><img width="31%" src="./docs/assets/screenshots/en/tools.png" alt="Tools"></a>
+  <a href="./docs/assets/screenshots/en/settings.png"><img width="31%" src="./docs/assets/screenshots/en/settings.png" alt="Language and appearance"></a>
+</p>
+
+<p align="center">Local projects · Tools · Language and appearance</p>
 
 <details>
-<summary>View macOS Host</summary>
+<summary>ORIUM Host on macOS</summary>
 
-![ORIUM Host](./docs/assets/screenshots/host.png)
+![ORIUM Host](./docs/assets/screenshots/en/host.png)
 
 </details>
 
-*The current UI is in Russian. Screenshots come from iOS Simulator and isolated SwiftUI views. The transfer and memory panels use test data.*
+*Captured in iOS Simulator and an isolated macOS Host window.*
+
+### Language
+
+On iPhone and macOS, open **Settings → Language** and choose **System**, **English** or **Русский**. ORIUM remembers your choice. System uses English when the device language is unsupported.
+
+The Windows Host window and Linux CLI messages follow the system language. Set `ORIUM_LANGUAGE=en` or `ORIUM_LANGUAGE=ru` before launch to override it. Some technical diagnostics remain in English.
 
 ## Features
 
@@ -72,21 +84,21 @@ Use an Apple Silicon Mac with macOS 13 or later, Git, rustup, full Xcode with Sw
 ### 1. Build the Mac and iPhone apps
 
 ```sh
-git clone --branch codex/stabilize-v1 https://github.com/abobafrog/orium.git
+git clone https://github.com/abobafrog/orium.git
 cd orium
 rustup toolchain install 1.95.0 --profile minimal
 rustup override set 1.95.0
 rustup target add aarch64-apple-ios aarch64-apple-ios-sim
 ORIUM_PUBLIC_BUILD=1 bash scripts/build-macos.sh
 bash scripts/build-ios.sh
-open apps/ios/Zvyaz.xcodeproj
+open apps/ios/*.xcodeproj
 ```
 
 Run these commands in a fresh checkout. The iOS script builds the Rust XCFramework and refuses to overwrite an existing one. The Mac build uses ad hoc signing. Copy `build/ORIUM Host.app` to Applications and open it. Building the app does not enable SSH. [Mac setup](./docs/SETUP_MAC.md) · [Offline packages](./docs/OFFLINE_INSTALL.md)
 
 ### 2. Install on iPhone
 
-In Xcode, resolve SwiftTerm, select your Apple team for the app and ORIUMActivity, and set unique bundle IDs with the extension ID prefixed by the app ID. Select your iPhone and run the Zvyaz scheme. Personal Team builds expire and need re-signing. Keep the same team and identifiers for updates. There is no App Store or TestFlight install for this branch. [Signing and build guide](./docs/SETUP_IPHONE.md)
+In Xcode, resolve SwiftTerm, select your Apple team for the app and ORIUMActivity, and set unique bundle IDs with the extension ID prefixed by the app ID. Select your iPhone and run the iOS app scheme. Personal Team builds expire and need re-signing. Keep the same team and identifiers for updates. There is no App Store or TestFlight install for this branch. [Signing and build guide](./docs/SETUP_IPHONE.md)
 
 ### 3. Connect to your Mac
 

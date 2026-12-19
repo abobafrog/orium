@@ -24,12 +24,12 @@ struct NumericSeriesPoint: Decodable, Identifiable {
 }
 struct MetricChoice: Identifiable {
     let id:String;let title:String
-    static let basic:[MetricChoice] = [Self(id:"cpu.total.busy",title:"CPU, %"),Self(id:"memory.free_bytes",title:"Free RAM, байты"),Self(id:"memory.wired_bytes",title:"Wired, байты"),Self(id:"memory.compressed_bytes",title:"Compressed, байты"),Self(id:"memory.swap.used_bytes",title:"Swap used, байты"),Self(id:"memory.pressure_level",title:"Pressure: 0 normal / 1 warning / 2 critical"),Self(id:"root_disk.available_bytes",title:"Место, байты"),Self(id:"battery.charge_percent",title:"Заряд, %"),Self(id:"collector_resources.rss_bytes",title:"Сборщик RSS, байты")]
+    static let basic:[MetricChoice] = [Self(id:"cpu.total.busy",title:"CPU, %"),Self(id:"memory.free_bytes",title:L("Free RAM, bytes")),Self(id:"memory.wired_bytes",title:L("Wired, bytes")),Self(id:"memory.compressed_bytes",title:L("Compressed, bytes")),Self(id:"memory.swap.used_bytes",title:L("Swap used, bytes")),Self(id:"memory.pressure_level",title:"Pressure: 0 normal / 1 warning / 2 critical"),Self(id:"root_disk.available_bytes",title:L("Storage, bytes")),Self(id:"battery.charge_percent",title:L("Charge, %")),Self(id:"collector_resources.rss_bytes",title:L("Collector RSS, bytes"))]
     static func choices(_ latest:SystemMetrics?)->[MetricChoice] {
         var result=basic
         for item in latest?.network ?? [] {result.append(Self(id:"network.\(item.name).receive_bytes_per_second",title:"\(item.name) RX, B/s"));result.append(Self(id:"network.\(item.name).send_bytes_per_second",title:"\(item.name) TX, B/s"))}
-        for volume in latest?.volumes ?? [] {if let id=volume.persistent_id {result.append(Self(id:"volumes.\(id).available_bytes",title:"\(volume.mount): доступно, байты"))}}
-        for disk in latest?.disk_io ?? [] {result.append(Self(id:"disk_io.\(disk.id).read_bytes_per_second",title:"Диск \(disk.id) read B/s"));result.append(Self(id:"disk_io.\(disk.id).write_bytes_per_second",title:"Диск \(disk.id) write B/s"))}
+        for volume in latest?.volumes ?? [] {if let id=volume.persistent_id {result.append(Self(id:"volumes.\(id).available_bytes",title:L("%@: available, bytes", "\(volume.mount)")))}}
+        for disk in latest?.disk_io ?? [] {result.append(Self(id:"disk_io.\(disk.id).read_bytes_per_second",title:L("Disk %@ read B/s", "\(disk.id)")));result.append(Self(id:"disk_io.\(disk.id).write_bytes_per_second",title:L("Disk %@ write B/s", "\(disk.id)")))}
         return result
     }
 }
@@ -62,28 +62,28 @@ struct MetricSeriesPanel: View {
     }
     var body: some View {
         VStack(alignment:.leading,spacing:14) {
-            Text("История показателей").font(.headline)
-            Picker("Показатель",selection:$key){ForEach(choices){Text($0.title).tag($0.id)}}
-            Picker("Диапазон",selection:$range){Text("Час").tag("hour");Text("Сутки").tag("day");Text("7 дней").tag("week");Text("30 дней").tag("month")}.pickerStyle(.segmented)
-            Button(busy ? "Загрузка…" : "Загрузить показатель"){selected=nil;onLoad(key,range)}.disabled(busy)
+            Text(L("Metric History")).font(.headline)
+            Picker(L("Metric"),selection:$key){ForEach(choices){Text($0.title).tag($0.id)}}
+            Picker(L("Range"),selection:$range){Text(L("Hour")).tag("hour");Text(L("Day")).tag("day");Text(L("7 Days")).tag("week");Text(L("30 Days")).tag("month")}.pickerStyle(.segmented)
+            Button(busy ? L("Loading…") : L("Load Metric")){selected=nil;onLoad(key,range)}.disabled(busy)
             if !visible.isEmpty {
-                Picker("Масштаб загруженного диапазона",selection:$window){Text("Весь").tag(1);Text("Последняя ½").tag(2);Text("Последняя ¼").tag(4)}.pickerStyle(.segmented)
+                Picker(L("Zoom Within Loaded Range"),selection:$window){Text(L("All (alternate)")).tag(1);Text(L("Last ½")).tag(2);Text(L("Last ¼")).tag(4)}.pickerStyle(.segmented)
                 Chart(visible){point in
-                    AreaMark(x:.value("Время",point.date),yStart:.value("Min",point.minimum),yEnd:.value("Max",point.maximum)).foregroundStyle(.blue.opacity(0.12))
-                    LineMark(x:.value("Время",point.date),y:.value("Avg",point.average))
-                    if let selected,point.id==visible.min(by:{abs($0.date.timeIntervalSince(selected))<abs($1.date.timeIntervalSince(selected))})?.id {RuleMark(x:.value("Выбор",point.date)).foregroundStyle(.secondary)}
+                    AreaMark(x:.value(L("Time"),point.date),yStart:.value("Min",point.minimum),yEnd:.value("Max",point.maximum)).foregroundStyle(.blue.opacity(0.12))
+                    LineMark(x:.value(L("Time"),point.date),y:.value("Avg",point.average))
+                    if let selected,point.id==visible.min(by:{abs($0.date.timeIntervalSince(selected))<abs($1.date.timeIntervalSince(selected))})?.id {RuleMark(x:.value(L("Selection"),point.date)).foregroundStyle(.secondary)}
                 }.seriesSelection($selected).frame(height:180)
                 if let min=visible.map(\.minimum).min(),let max=visible.map(\.maximum).max(),let avg=NumericSeriesSummary.average(visible){Text("Min \(min,specifier:"%.2f") · Avg \(avg,specifier:"%.2f") · Max \(max,specifier:"%.2f")").font(.caption.monospaced())}
                 if let selected,let point=visible.min(by:{abs($0.date.timeIntervalSince(selected))<abs($1.date.timeIntervalSince(selected))}) {
-                    Text("\(point.date.formatted()) · \(point.average,specifier:"%.2f") · \(point.samples) замеров · окно \(point.resolution_seconds) с").font(.caption.monospaced())
+                    Text(L("%@ · %@ · %@ samples · %@ sec window", "\(point.date.formatted())", String(format: "%.2f", point.average), "\(point.samples)", "\(point.resolution_seconds)")).font(.caption.monospaced())
                 }
                 if visible.count>=4 {
                     let half=visible.count/2
-                    if let earlier=NumericSeriesSummary.average(Array(visible.prefix(half))),let later=NumericSeriesSummary.average(Array(visible.suffix(visible.count-half))){Text("Среднее: первая часть \(earlier,specifier:"%.2f") → вторая \(later,specifier:"%.2f") · Δ \(later-earlier,specifier:"%+.2f")").font(.caption)}
+                    if let earlier=NumericSeriesSummary.average(Array(visible.prefix(half))),let later=NumericSeriesSummary.average(Array(visible.suffix(visible.count-half))){Text(L("Average: first half %@ → second half %@ · Δ %@", String(format: "%.2f", earlier), String(format: "%.2f", later), String(format: "%+.2f", later-earlier))).font(.caption)}
                 }
-                ShareLink(item:NumericSeriesSummary.csv(visible)){Label("Экспорт видимого диапазона CSV",systemImage:"square.and.arrow.up")}
-            } else {Text("Нет загруженных точек для выбранного показателя и диапазона.").font(.caption).foregroundStyle(.secondary)}
-            Text("До 128 агрегированных точек; среднее взвешено по числу замеров. Масштаб и сравнение используют загруженные точки, Линии соединяют соседние загруженные точки; пропуски не означают нулевые значения. Исходные единицы указаны в названии.").font(.caption).foregroundStyle(.secondary)
+                ShareLink(item:NumericSeriesSummary.csv(visible)){Label(L("Export Visible Range as CSV"),systemImage:"square.and.arrow.up")}
+            } else {Text(L("No samples loaded for this metric and range.")).font(.caption).foregroundStyle(.secondary)}
+            Text(L("Up to 128 aggregated points. Averages are weighted by sample count. Zoom and comparisons use loaded points. Lines connect adjacent points. Gaps don’t indicate zero values. Units appear in the title.")).font(.caption).foregroundStyle(.secondary)
         }
     }
 }
@@ -97,10 +97,10 @@ struct MonitorEventList: View {
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
             ForEach(events.prefix(128)){event in
-                VStack(alignment:.leading,spacing:4){Text("\(event.rule_id) · \(event.state == "recovered" ? "Восстановление" : "Превышение")").font(.subheadline.weight(.semibold));Text("\(event.date.formatted()) · \(event.metric) = \(event.value,specifier:"%.2f")").font(.caption.monospaced()).foregroundStyle(.secondary)}
+                VStack(alignment:.leading,spacing:4){Text("\(event.rule_id) · \(event.state == "recovered" ? L("Recovery") : L("Threshold Exceeded"))").font(.subheadline.weight(.semibold));Text("\(event.date.formatted()) · \(event.metric) = \(event.value,specifier:"%.2f")").font(.caption.monospaced()).foregroundStyle(.secondary)}
             }
-            if events.isEmpty {Text("Нет загруженных событий").foregroundStyle(.secondary)}
-            Text("Time Capsule: локальные события правил, до512 записей/30 дней. Это не удалённая видеозапись и не полный журнал Mac.").font(.caption).foregroundStyle(.secondary)
+            if events.isEmpty {Text(L("No Events Loaded")).foregroundStyle(.secondary)}
+            Text(L("Time Capsule stores up to 512 local rule events for 30 days. It doesn’t record video or keep a complete Mac log.")).font(.caption).foregroundStyle(.secondary)
         }
     }
 }
@@ -115,18 +115,18 @@ struct MonitorRulesEditor: View {
     @State private var recovery=true
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
-            Text("Правила оповещений").font(.headline)
+            Text(L("Alert Rules")).font(.headline)
             ForEach(rules){rule in
-                HStack {Text("\(rule.metric) \(rule.direction == "above" ? ">" : "<") \(rule.threshold,specifier:"%.1f") · \(rule.duration_seconds) с").font(.caption.monospaced());Spacer();Button("Удалить",role:.destructive){rules.removeAll{$0.id==rule.id}}}
+                HStack {Text(L("%@ %@ %@ · %@ sec", "\(rule.metric)", "\(rule.direction == "above" ? ">" : "<")", String(format: "%.1f", rule.threshold), "\(rule.duration_seconds)")).font(.caption.monospaced());Spacer();Button(L("Delete"),role:.destructive){rules.removeAll{$0.id==rule.id}}}
             }
-            Picker("Метрика",selection:$metric){ForEach(MetricChoice.basic){Text($0.title).tag($0.id)}}
-            Picker("Условие",selection:$direction){Text("Выше").tag("above");Text("Ниже").tag("below")}.pickerStyle(.segmented)
-            HStack {Text("Порог");TextField("Порог",value:$threshold,format:.number);Text("Гистерезис");TextField("Гистерезис",value:$hysteresis,format:.number)}.textFieldStyle(.roundedBorder)
-            Stepper("Длительность: \(duration) с",value:$duration,in:0...3600,step:10)
-            Stepper("Cooldown: \(cooldown) с",value:$cooldown,in:30...3600,step:30)
-            Toggle("Оповещать о восстановлении",isOn:$recovery)
-            Button("Добавить правило") {rules.append(MonitorRule(id:String(UUID().uuidString.replacingOccurrences(of:"-",with:"").prefix(24)),metric:metric,direction:direction,threshold:threshold,hysteresis:max(0,hysteresis),duration_seconds:UInt32(duration),cooldown_seconds:UInt32(cooldown),recovery:recovery))}.disabled(rules.count>=32 || !threshold.isFinite || !hysteresis.isFinite || hysteresis<0 || !(threshold+hysteresis).isFinite || !(threshold-hysteresis).isFinite)
-            Text("Порог и гистерезис используют исходные единицы метрики. Автоматизация этого блока создаёт событие; команды shell не запускаются. Правила начинают работать после сохранения и явного включения наблюдения.").font(.caption).foregroundStyle(.secondary)
+            Picker(L("Metric (alternate)"),selection:$metric){ForEach(MetricChoice.basic){Text($0.title).tag($0.id)}}
+            Picker(L("Condition"),selection:$direction){Text(L("Above")).tag("above");Text(L("Below")).tag("below")}.pickerStyle(.segmented)
+            HStack {Text(L("Threshold"));TextField(L("Threshold"),value:$threshold,format:.number);Text(L("Hysteresis"));TextField(L("Hysteresis"),value:$hysteresis,format:.number)}.textFieldStyle(.roundedBorder)
+            Stepper(L("Duration: %@ sec", "\(duration)"),value:$duration,in:0...3600,step:10)
+            Stepper(L("Cooldown: %@ sec", "\(cooldown)"),value:$cooldown,in:30...3600,step:30)
+            Toggle(L("Notify on Recovery"),isOn:$recovery)
+            Button(L("Add Rule")) {rules.append(MonitorRule(id:String(UUID().uuidString.replacingOccurrences(of:"-",with:"").prefix(24)),metric:metric,direction:direction,threshold:threshold,hysteresis:max(0,hysteresis),duration_seconds:UInt32(duration),cooldown_seconds:UInt32(cooldown),recovery:recovery))}.disabled(rules.count>=32 || !threshold.isFinite || !hysteresis.isFinite || hysteresis<0 || !(threshold+hysteresis).isFinite || !(threshold-hysteresis).isFinite)
+            Text(L("Threshold and hysteresis use the metric’s original units. Rules generate events without running shell commands. Save your rules and enable monitoring to activate them.")).font(.caption).foregroundStyle(.secondary)
         }
     }
 }

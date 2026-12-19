@@ -6,6 +6,25 @@ import ActivityKit
 @testable import Zvyaz
 
 final class StatusObservationTests: XCTestCase {
+    func testByteUnitsFollowAppLanguage() {
+        for style in [ByteCountFormatStyle.Style.binary, .memory, .file] {
+            let bytes: Int64 = 1 << 30
+            XCTAssertTrue(AppLanguage.byteString(fromByteCount: bytes, countStyle: style, language: "en").hasSuffix("GB"))
+            XCTAssertTrue(AppLanguage.byteString(fromByteCount: bytes, countStyle: style, language: "ru").hasSuffix("ГБ"))
+        }
+    }
+
+    func testLanguageFallbackAndCatalog() {
+        XCTAssertEqual(AppLanguage.resolve("system", preferred: ["ru-RU"]), "ru")
+        XCTAssertEqual(AppLanguage.resolve("system", preferred: ["de-DE", "ru"]), "en")
+        XCTAssertEqual(AppLanguage.resolve("en", preferred: ["ru"]), "en")
+        XCTAssertEqual(AppLanguage.resolve("ru", preferred: ["en"]), "ru")
+        XCTAssertEqual(AppLanguage.translation("Files", language: "ru"), "Файлы")
+        XCTAssertEqual(AppLanguage.translation("Files", language: "en"), "Files")
+        XCTAssertEqual(AppLanguage.translation("Cancel (alternate)", language: "en"), "Cancel")
+        XCTAssertTrue(L("Terminal %@", "%@/file").hasSuffix("%@/file"))
+    }
+
     func testDeviceAuthorizationExpiresWithoutSlidingAndNeverCrossesProfiles() {
         let now = ContinuousClock.now
         let first = UUID(), other = UUID()
@@ -71,9 +90,9 @@ final class StatusObservationTests: XCTestCase {
     func testTransportLabelUsesObservedRouteRatherThanSavedLANPreference() throws {
         let model = ConnectionModel(deviceID:UUID(),legacyStorage:false)
         model.profile.direct_address = "192.168.0.6:19231"; model.profile.relay_fallback = true
-        XCTAssertEqual(model.confirmedTransportLabel,"Нет активного подключения")
+        XCTAssertEqual(model.confirmedTransportLabel,(AppLanguage.current == "ru" ? "Нет активного подключения" : "No active connection"))
         model.status = "connected"
-        XCTAssertEqual(model.confirmedTransportLabel,"Определяем маршрут…")
+        XCTAssertEqual(model.confirmedTransportLabel,(AppLanguage.current == "ru" ? "Определяем маршрут…" : "Checking route…"))
         func observation(_ direct:Bool) throws -> ConnectionObservation {
             let object:[String:Any] = ["direct":direct,"received_bytes":0,"sent_bytes":0,"reconnects":0,"network_errors":0,"recovery_ms":0,"active_tasks":0]
             return try JSONDecoder().decode(ConnectionObservation.self,from:JSONSerialization.data(withJSONObject:object))
@@ -83,7 +102,7 @@ final class StatusObservationTests: XCTestCase {
         model.connectionObservation = try observation(true)
         XCTAssertEqual(model.confirmedTransportLabel,"LAN → SSH")
         model.status = "reconnecting"
-        XCTAssertEqual(model.confirmedTransportLabel,"Нет активного подключения","Old route observations must not look live after loss")
+        XCTAssertEqual(model.confirmedTransportLabel,(AppLanguage.current == "ru" ? "Нет активного подключения" : "No active connection"),"Old route observations must not look live after loss")
     }
     @MainActor
     func testPlatformLabelsAndNativeToolsAreScopedToTheComputer() throws {
@@ -97,7 +116,7 @@ final class StatusObservationTests: XCTestCase {
         XCTAssertFalse(ubuntu.hasNativeMacTools)
         XCTAssertTrue(mac.hasNativeMacTools)
         XCTAssertEqual(ubuntu.displayName,"Ubuntu")
-        XCTAssertEqual(ZTool.processes.title,"Процессы")
+        XCTAssertEqual(ZTool.processes.title,(AppLanguage.current == "ru" ? "Процессы" : "Processes"))
         XCTAssertEqual(ZTool.processes.rawValue,"Процессы Mac","Existing favorites IDs must stay compatible")
         let restored=try JSONDecoder().decode(ClientProfile.self,from:JSONEncoder().encode(ubuntu.profile))
         XCTAssertEqual(restored.host_platform,"linux")
@@ -593,8 +612,8 @@ extension StatusObservationTests {
 
 final class ConnectionNoticeTests: XCTestCase {
     func testRussianNotices() {
-        XCTAssertEqual(ConnectionNotice.message("transport Tls: Certificate"), "Не удалось проверить сертификат сервера.")
-        XCTAssertEqual(ConnectionNotice.message("SSH channel operation timed out"), "Терминал не ответил вовремя.")
+        XCTAssertEqual(ConnectionNotice.message("transport Tls: Certificate"), (AppLanguage.current == "ru" ? "Не удалось проверить сертификат сервера." : "Couldn’t verify the server certificate."))
+        XCTAssertEqual(ConnectionNotice.message("SSH channel operation timed out"), (AppLanguage.current == "ru" ? "Терминал не ответил вовремя." : "The terminal didn’t respond in time."))
         for kind in ["Network","Timeout","Busy","Closed","TlsAlert(AccessDenied)","Unauthorized","RateLimited","Protocol"] {
             XCTAssertNotEqual(ConnectionNotice.message("transport Stream: " + kind), ConnectionNotice.message(nil))
         }

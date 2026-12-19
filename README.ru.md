@@ -17,26 +17,38 @@ ORIUM — нативное приложение с открытым исходн
 
 ## Интерфейс
 
-<p align="center">
-  <a href="./docs/assets/screenshots/home.png"><img width="31%" src="./docs/assets/screenshots/home.png" alt="Первое подключение"></a>
-  <a href="./docs/assets/screenshots/terminal.png"><img width="31%" src="./docs/assets/screenshots/terminal.png" alt="Настройки терминала"></a>
-  <a href="./docs/assets/screenshots/files.png"><img width="31%" src="./docs/assets/screenshots/files.png" alt="Загрузка по SFTP"></a>
-</p>
+**Русский** · [Посмотреть интерфейс на английском](./README.md#screenshots)
 
 <p align="center">
-  <a href="./docs/assets/screenshots/memory.png"><img width="31%" src="./docs/assets/screenshots/memory.png" alt="Расход памяти"></a>
-  <a href="./docs/assets/screenshots/tools.png"><img width="31%" src="./docs/assets/screenshots/tools.png" alt="Инструменты"></a>
-  <a href="./docs/assets/screenshots/projects.png"><img width="31%" src="./docs/assets/screenshots/projects.png" alt="Локальные проекты"></a>
+  <a href="./docs/assets/screenshots/home.png"><img width="31%" src="./docs/assets/screenshots/home.png" alt="Подключение компьютера"></a>
+  <a href="./docs/assets/screenshots/terminal.png"><img width="31%" src="./docs/assets/screenshots/terminal.png" alt="Настройки терминала"></a>
+  <a href="./docs/assets/screenshots/files.png"><img width="31%" src="./docs/assets/screenshots/files.png" alt="Файлы SFTP"></a>
 </p>
+
+<p align="center">Подключение компьютера · Настройки терминала · Файлы SFTP</p>
+
+<p align="center">
+  <a href="./docs/assets/screenshots/projects.png"><img width="31%" src="./docs/assets/screenshots/projects.png" alt="Локальные проекты"></a>
+  <a href="./docs/assets/screenshots/tools.png"><img width="31%" src="./docs/assets/screenshots/tools.png" alt="Инструменты"></a>
+  <a href="./docs/assets/screenshots/settings.png"><img width="31%" src="./docs/assets/screenshots/settings.png" alt="Язык и оформление"></a>
+</p>
+
+<p align="center">Локальные проекты · Инструменты · Язык и оформление</p>
 
 <details>
-<summary>Посмотреть ORIUM Host для macOS</summary>
+<summary>ORIUM Host на macOS</summary>
 
 ![ORIUM Host](./docs/assets/screenshots/host.png)
 
 </details>
 
-*Снимки сделаны в iOS Simulator и на изолированных экранах SwiftUI. Передача файла и показатели памяти показаны на тестовых данных. Интерфейс приложения сейчас на русском языке.*
+*Снимки сделаны в симуляторе iOS и в изолированном окне Host на macOS.*
+
+### Язык
+
+На iPhone и Mac откройте **Настройки → Язык** и выберите **Системный**, **English** или **Русский**. ORIUM запомнит выбор. Если язык системы не поддерживается, приложение откроется на английском.
+
+Окно Host в Windows и сообщения командной строки в Linux используют язык системы. Чтобы изменить его для ORIUM, перед запуском задайте `ORIUM_LANGUAGE=ru` или `ORIUM_LANGUAGE=en`. Часть технических сообщений остаётся на английском.
 
 ## Возможности
 
@@ -72,21 +84,21 @@ Host передаёт поток локальному SSH-серверу по з
 ### 1. Соберите приложения для Mac и iPhone
 
 ```sh
-git clone --branch codex/stabilize-v1 https://github.com/abobafrog/orium.git
+git clone https://github.com/abobafrog/orium.git
 cd orium
 rustup toolchain install 1.95.0 --profile minimal
 rustup override set 1.95.0
 rustup target add aarch64-apple-ios aarch64-apple-ios-sim
 ORIUM_PUBLIC_BUILD=1 bash scripts/build-macos.sh
 bash scripts/build-ios.sh
-open apps/ios/Zvyaz.xcodeproj
+open apps/ios/*.xcodeproj
 ```
 
 Выполняйте команды в свежей копии репозитория. Скрипт iOS собирает Rust XCFramework и не перезаписывает существующий. Для Mac используется локальная подпись ad hoc. Перенесите `build/ORIUM Host.app` в «Программы» и откройте. При сборке SSH не включается. [Настройка Mac](./docs/SETUP_MAC.md) · [Офлайн-пакеты](./docs/OFFLINE_INSTALL.md)
 
 ### 2. Установите приложение на iPhone
 
-В Xcode дождитесь загрузки SwiftTerm. Выберите свою команду Apple для приложения и ORIUMActivity. Задайте уникальные Bundle ID так, чтобы идентификатор расширения начинался с идентификатора приложения. Выберите iPhone и запустите схему Zvyaz. Подпись Personal Team нужно периодически обновлять. При обновлении сохраняйте команду и идентификаторы. Установки этой версии через App Store или TestFlight нет. [Сборка и подпись](./docs/SETUP_IPHONE.md)
+В Xcode дождитесь загрузки SwiftTerm. Выберите свою команду Apple для приложения и ORIUMActivity. Задайте уникальные Bundle ID так, чтобы идентификатор расширения начинался с идентификатора приложения. Выберите iPhone и запустите схему приложения iOS. Подпись Personal Team нужно периодически обновлять. При обновлении сохраняйте команду и идентификаторы. Установки этой версии через App Store или TestFlight нет. [Сборка и подпись](./docs/SETUP_IPHONE.md)
 
 ### 3. Подключитесь к Mac
 

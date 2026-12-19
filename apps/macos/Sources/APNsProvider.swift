@@ -11,7 +11,7 @@ private final class APNsSessionDelegate:NSObject,URLSessionTaskDelegate,Sendable
 /// One worker, no retry queue, generic lock-screen text, no public server.
 @MainActor final class APNsProvider:ObservableObject {
     static let shared=APNsProvider()
-    @Published private(set) var status="Доставка APNs выключена"
+    @Published private(set) var status=L("APNs delivery is off")
     @Published private(set) var enabled=UserDefaults.standard.bool(forKey:"orium.apns.delivery")
     private var worker:Task<Void,Never>?
     private var revision=UUID()
@@ -27,7 +27,7 @@ private final class APNsSessionDelegate:NSObject,URLSessionTaskDelegate,Sendable
     private static let keychainQuery:[String:Any]=[kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:"app.zvyaz.push-provider",kSecAttrAccount as String:"configuration.v1"]
     func configure(team:String,key:String,topic:String,token:String,production:Bool) {
         let panel=NSOpenPanel();panel.canChooseDirectories=false;panel.allowsMultipleSelection=false
-        panel.message="Выберите APNs AuthKey .p8. Ключ будет сохранён только в Keychain этого Mac."
+        panel.message=L("Select your APNs .p8 authentication key. It will be stored only in this Mac’s Keychain.")
         guard panel.runModal() == .OK,let url=panel.url else{return}
         do {
             let size=try url.resourceValues(forKeys:[.fileSizeKey]).fileSize ?? Int.max
@@ -42,8 +42,8 @@ private final class APNsSessionDelegate:NSObject,URLSessionTaskDelegate,Sendable
                 guard SecItemAdd(item as CFDictionary,nil)==errSecSuccess else{throw APNsError.configuration}
             }else if result != errSecSuccess {throw APNsError.configuration}
             cancel();enabled=false;UserDefaults.standard.set(false,forKey:"orium.apns.delivery")
-            status="Настройка сохранена в Keychain. Включите доставку после проверки iPhone/topic/окружения."
-        }catch{status="Настройка отклонена. Проверьте Team ID, Key ID, topic, токен и ключ P-256 .p8."}
+            status=L("Settings saved to Keychain. Verify the iPhone, topic and environment before enabling delivery.")
+        }catch{status=L("Settings rejected. Check the Team ID, Key ID, topic, token and P-256 .p8 key.")}
     }
     private func load() throws -> APNsConfiguration {
         var query=Self.keychainQuery;query[kSecReturnData as String]=true;query[kSecMatchLimit as String]=kSecMatchLimitOne
@@ -55,14 +55,14 @@ private final class APNsSessionDelegate:NSObject,URLSessionTaskDelegate,Sendable
     func cancelPendingDelivery() {cancel()}
     func setEnabled(_ value:Bool) {
         cancel()
-        if value {do {_ = try load()}catch{status="Сначала сохраните действительную настройку APNs в Keychain.";return}}
+        if value {do {_ = try load()}catch{status=L("Save valid APNs settings to Keychain first.");return}}
         enabled=value;UserDefaults.standard.set(value,forKey:"orium.apns.delivery")
-        status=value ? "Доставка включена; ожидаются новые события правил":"Доставка APNs выключена"
+        status=value ? L("Delivery enabled. Waiting for new rule events."):L("APNs delivery is off")
     }
     func forget() {
         setEnabled(false)
         let result=SecItemDelete(Self.keychainQuery as CFDictionary)
-        status=(result==errSecSuccess || result==errSecItemNotFound) ? "Ключ и токен APNs удалены из Keychain":"Не удалось удалить настройку APNs из Keychain"
+        status=(result==errSecSuccess || result==errSecItemNotFound) ? L("APNs key and token removed from Keychain"):L("Couldn’t remove APNs settings from Keychain")
     }
     func notify() {
         guard enabled,worker==nil,lastAttempt.map({Date().timeIntervalSince($0)>=60}) ?? true else{return}
@@ -79,16 +79,16 @@ private final class APNsSessionDelegate:NSObject,URLSessionTaskDelegate,Sendable
                 guard self.revision==current,!Task.isCancelled else{return}
                 let reason=response.reason
                 switch response.status {
-                case 200:self.status="APNs принял оповещение; получение iPhone отдельно не подтверждено"
+                case 200:self.status=L("APNs accepted the notification. Receipt on iPhone hasn’t been confirmed.")
                 case 410:
-                    self.setEnabled(false);self.status="Токен iPhone отозван APNs. Зарегистрируйте новый и сохраните настройку заново."
+                    self.setEnabled(false);self.status=L("APNs revoked the iPhone token. Register a new token and save your settings again.")
                 case 400 where reason=="BadDeviceToken" || reason=="DeviceTokenNotForTopic":
-                    self.setEnabled(false);self.status="Токен не подходит topic/окружению. Доставка остановлена."
-                case 403:self.setEnabled(false);self.status="APNs отклонил ключ или права. Доставка остановлена."
-                case 429,500...599:self.status="APNs временно недоступен. Старые события не ставятся в очередь."
-                default:self.status="APNs отклонил оповещение (HTTP \(response.status))"
+                    self.setEnabled(false);self.status=L("Token doesn’t match the topic or environment. Delivery stopped.")
+                case 403:self.setEnabled(false);self.status=L("APNs rejected the key or permissions. Delivery stopped.")
+                case 429,500...599:self.status=L("APNs temporarily unavailable. Past events won’t be queued.")
+                default:self.status=L("APNs rejected the notification (HTTP %@)", "\(response.status)")
                 }
-            }catch{if self.revision==current,!Task.isCancelled {self.status="Не удалось отправить APNs. Проверьте сеть и настройку; повторной очереди нет."}}
+            }catch{if self.revision==current,!Task.isCancelled {self.status=L("Couldn’t send via APNs. Check your network and settings. No retries are queued.")}}
         }
     }
 }
@@ -101,18 +101,18 @@ struct APNsProviderPanel:View {
     @State private var token=""
     @State private var production=false
     var body:some View {
-        DisclosureGroup("Удалённые уведомления iPhone (APNs)") {
+        DisclosureGroup(L("Remote iPhone Notifications (APNs)")) {
             VStack(alignment:.leading,spacing:10) {
-                Text("Требуются платная Apple Developer Program, Push provisioning iPhone и APNs AuthKey. Один iPhone на этот Host. Apple получает только общее сообщение о новых событиях, без метрик и имени компьютера.").font(.caption)
+                Text(L("Requires paid Apple Developer Program membership, an iPhone push profile and an APNs authentication key. One iPhone per host. Apple receives only a generic event alert without metrics or the computer name.")).font(.caption)
                 HStack{TextField("Team ID",text:$team);TextField("Key ID",text:$key)}
-                TextField("Bundle ID / topic iPhone",text:$topic)
-                SecureField("Токен APNs iPhone (hex)",text:$token)
-                Toggle("Production / TestFlight (выключено: sandbox)",isOn:$production)
-                Button("Выбрать .p8 и сохранить в Keychain") {provider.configure(team:team,key:key,topic:topic,token:token,production:production);token=""}
-                Toggle("Доставлять новые события правил",isOn:Binding(get:{provider.enabled},set:{provider.setEnabled($0)}))
+                TextField(L("iPhone Bundle ID / Topic"),text:$topic)
+                SecureField(L("iPhone APNs token (hex)"),text:$token)
+                Toggle(L("Production / TestFlight (off for sandbox)"),isOn:$production)
+                Button(L("Choose .p8 and Save to Keychain")) {provider.configure(team:team,key:key,topic:topic,token:token,production:production);token=""}
+                Toggle(L("Deliver New Rule Events"),isOn:Binding(get:{provider.enabled},set:{provider.setEnabled($0)}))
                 Text(provider.status).font(.caption).textSelection(.enabled)
-                Button("Удалить ключ и токен APNs",role:.destructive){provider.forget()}
-                Text("Mac должен работать, наблюдение правил — быть включено. До одного запроса в минуту; события объединяются. Сон Mac и доставка Apple не гарантируются. Фоновый SSH на iPhone не запускается.").font(.caption).foregroundStyle(.secondary)
+                Button(L("Delete APNs Key and Token"),role:.destructive){provider.forget()}
+                Text(L("Keep your Mac awake and rule monitoring on. Events are grouped into at most one request per minute. Delivery during sleep or through Apple isn’t guaranteed. This won’t start background SSH on iPhone.")).font(.caption).foregroundStyle(.secondary)
             }.textFieldStyle(.roundedBorder).padding(.top,8)
         }
     }

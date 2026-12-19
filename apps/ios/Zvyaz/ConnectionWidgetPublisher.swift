@@ -30,10 +30,10 @@ struct ConnectionWidgetSettings:View {
     @AppStorage("orium.widget.shareStatus") private var enabled=false
     var body:some View {
         if ConnectionWidgetStore.group == nil {
-            LabeledContent("Виджет", value: "Только запуск")
+            LabeledContent(L("Widget"), value: L("Launch Only"))
                 .accessibilityIdentifier("widget.launchOnly")
         } else {
-            Toggle("Имя и статус в виджете", isOn: $enabled)
+            Toggle(L("Show Name and Status in Widget"), isOn: $enabled)
         }
     }
 }

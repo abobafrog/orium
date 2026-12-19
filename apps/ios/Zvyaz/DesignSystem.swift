@@ -4,7 +4,7 @@ import UIKit
 enum ZTheme: String, CaseIterable, Identifiable {
     case system, dark, light
     var id: String { rawValue }
-    var title: String { switch self { case .system: "Системная"; case .dark: "Тёмная"; case .light: "Светлая" } }
+    var title: String { switch self { case .system: L("System"); case .dark: L("Dark"); case .light: L("Light") } }
     var scheme: ColorScheme? { switch self { case .system: nil; case .dark: .dark; case .light: .light } }
 }
 

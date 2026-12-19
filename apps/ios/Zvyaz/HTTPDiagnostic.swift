@@ -5,13 +5,13 @@ struct HTTPDiagnosticResult {
     let milliseconds: Int
     var advice: String {
         switch status {
-        case 200...299: "HTTP-сервер ответил успешно. Это не проверка всех страниц и функций проекта."
-        case 300...399: "Сервер перенаправляет запрос. Диагностика не следует перенаправлениям за пределы туннеля."
-        case 401,403: "Сервер требует авторизацию или запрещает доступ. SSH-туннель доставил HTTP-ответ."
-        case 405,501: "Сервер не поддерживает HEAD. Откройте проект в браузере для проверки страницы."
-        case 400...499: "HTTP-сервер доступен, но отклонил запрос. Проверьте конфигурацию приложения."
-        case 500...599: "HTTP-сервер ответил ошибкой. Проверьте журналы проекта на компьютере."
-        default: "Получен HTTP-ответ с нестандартным статусом."
+        case 200...299: L("The HTTP server responded successfully. Individual pages and features weren’t tested.")
+        case 300...399: L("The server returned a redirect. Diagnostics won’t follow redirects outside the tunnel.")
+        case 401,403: L("The server requires authentication or denied access. The HTTP response reached you through SSH.")
+        case 405,501: L("The server doesn’t support HEAD. Open the project in a browser to check the page.")
+        case 400...499: L("The HTTP server rejected the request. Check the app configuration.")
+        case 500...599: L("The HTTP server returned an error. Check the project logs on the computer.")
+        default: L("Received a nonstandard HTTP status.")
         }
     }
 }

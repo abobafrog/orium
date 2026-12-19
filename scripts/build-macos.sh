@@ -48,6 +48,7 @@ cp "$cargo_release_path"/zvyaz-pairing-agent "$app/Contents/MacOS/zvyaz-pairing-
 cp "$cargo_release_path"/orium-monitor "$app/Contents/MacOS/orium-monitor"
 codesign --force --sign "$signing_identity" "$app/Contents/MacOS/orium-monitor"
 mkdir -p "$app/Contents/Resources"
+xcrun xcstringstool compile --output-directory "$app/Contents/Resources" apps/shared/Localizable.xcstrings
 cp apps/macos/ORIUM.icns apps/macos/ORIUMMenu*Template.png "$app/Contents/Resources/"
 cp scripts/approve-ssh-device.py "$app/Contents/Resources/approve-ssh-device.py"
 codesign --force --sign "$signing_identity" "$app/Contents/MacOS/zvyaz-pairing-agent"

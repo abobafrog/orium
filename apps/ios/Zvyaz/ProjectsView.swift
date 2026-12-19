@@ -8,17 +8,17 @@ struct ProjectsView: View {
             if model.profile.allowed_ports.isEmpty {
                 VStack(spacing: 20) {
                     Image(systemName: "globe").font(.system(size: 52, weight: .light)).foregroundStyle(ZColor.accent)
-                    Text("Добавьте первый проект").font(.title2.bold()).multilineTextAlignment(.center)
+                    Text(L("Add Your First Project")).font(.title2.bold()).multilineTextAlignment(.center)
                     Button { configuring = true } label: {
                         ViewThatFits(in: .horizontal) {
-                            Text("Настроить порты").fixedSize()
-                            Text("Настроить\nпорты")
+                            Text(L("Configure Ports")).fixedSize()
+                            Text(L("Configure\nPorts"))
                                 .multilineTextAlignment(.center)
                                 .lineLimit(2).minimumScaleFactor(0.65)
                         }
                         .font(.headline)
                     }
-                    .accessibilityLabel("Настроить порты")
+                    .accessibilityLabel(L("Configure Ports"))
                     .buttonStyle(.borderedProminent).controlSize(.large)
                     .foregroundStyle(ZColor.onAccent).tint(ZColor.accent)
                 }.frame(maxWidth: .infinity).padding(.vertical, 48)
@@ -31,14 +31,14 @@ struct ProjectsView: View {
                 } header: {
                     Text(model.displayName)
                 } footer: {
-                    Button("Настроить порты") { configuring = true }
+                    Button(L("Configure Ports")) { configuring = true }
                 }
             }
-        }.navigationTitle("Проекты")
+        }.navigationTitle(L("Projects"))
             .sheet(isPresented: $configuring) {
                 NavigationStack {
                     DeviceSettingsView(model: model, showWorkspace: true)
-                        .toolbar { Button("Готово") { configuring = false } }
+                        .toolbar { Button(L("Done")) { configuring = false } }
                 }
             }
     }
@@ -61,12 +61,12 @@ private struct ProjectRow: View {
             } label: { row(available: true) }.buttonStyle(.plain)
         } else { row(available: false) }
         }
-        .contextMenu { Button("Переименовать", systemImage: "pencil") { draft = name; renaming = true } }
-        .alert("Название проекта", isPresented: $renaming) {
-            TextField("Например, Мой сайт", text: $draft)
-            Button("Отмена", role: .cancel) {}
-            Button("Сохранить") { name = String(draft.trimmingCharacters(in: .whitespacesAndNewlines).prefix(64)) }
-        } message: { Text("Название хранится только на этом iPhone. Пустое поле возвращает название по порту.") }
+        .contextMenu { Button(L("Rename"), systemImage: "pencil") { draft = name; renaming = true } }
+        .alert(L("Project Name"), isPresented: $renaming) {
+            TextField(L("For example, My Website"), text: $draft)
+            Button(L("Cancel (alternate)"), role: .cancel) {}
+            Button(L("Save")) { name = String(draft.trimmingCharacters(in: .whitespacesAndNewlines).prefix(64)) }
+        } message: { Text(L("This name stays on your iPhone. Leave it blank to use the port number.")) }
     }
     private func row(available: Bool) -> some View {
         Label {
@@ -74,7 +74,7 @@ private struct ProjectRow: View {
                 if !name.isEmpty { Text(name).font(.headline) }
                 Text(verbatim: "localhost:\(String(remote))").font(.body.monospaced())
                     .accessibilityIdentifier("project.port.\(String(remote))")
-                Text(available ? "Туннель доступен" : "Ожидает подключения")
+                Text(available ? L("Tunnel Available") : L("Waiting for connection"))
                     .font(.subheadline).foregroundStyle(.secondary)
             }.padding(.vertical, 4)
         } icon: {
@@ -96,19 +96,19 @@ struct ProjectScreen: View {
                 Spacer()
                 Button { devTools.toggle() } label: { Image(systemName: "curlybraces") }.accessibilityLabel("Pocket DevTools")
                 Button { reload += 1 } label: { Image(systemName: "arrow.clockwise") }
-                    .accessibilityLabel("Обновить проект").disabled(!model.connected)
+                    .accessibilityLabel(L("Reload Project")).disabled(!model.connected)
             }.padding(16).background(ZColor.surface)
             if devTools { PocketDevTools(page: page) }
             if page.loading { ProgressView().frame(maxWidth: .infinity).padding(10) }
             if model.connected, let local = model.tunnels[remote] {
                 if page.failed {
-                    ZFailure(message: "Веб-сервер не ответил. Убедитесь, что проект запущен на компьютере и слушает разрешённый порт. Затем обновите страницу.").padding(16)
+                    ZFailure(message: L("No response from the web server. Make sure the project is running on the computer and listening on an approved port, then reload.")).padding(16)
                 }
                 ProjectBrowser(port: local, reload: reload, state: page).id("\(local)-\(page.diagnosticsEnabled)")
             } else {
-                ZPage { ZEmpty(symbol: "network.slash", title: "Туннель восстанавливается", detail: "Страница снова станет доступна после безопасного подключения к компьютеру.") }
+                ZPage { ZEmpty(symbol: "network.slash", title: L("Restoring Tunnel"), detail: L("The page will be available once the secure connection is restored.")) }
             }
         }.onChange(of: page.diagnosticsEnabled) { _, _ in page.console = ""; page.summary = "" }
-        .background(ZColor.canvas).navigationTitle("Проект").navigationBarTitleDisplayMode(.inline)
+        .background(ZColor.canvas).navigationTitle(L("Project")).navigationBarTitleDisplayMode(.inline)
     }
 }

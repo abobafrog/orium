@@ -15,10 +15,10 @@ struct ConnectionActivityAttributes: ActivityAttributes, Sendable {
         }
         var label: String {
             switch phase {
-            case "connected": "Связь подтверждена"
-            case "reconnecting", "connecting", "waiting_network": "Восстановление связи"
-            case "paused": "Откройте ORIUM для подключения"
-            default: "Соединение завершено"
+            case "connected": L("Connection verified")
+            case "reconnecting", "connecting", "waiting_network": L("Reconnecting")
+            case "paused": L("Open ORIUM to connect")
+            default: L("Connection ended")
             }
         }
         var live: Bool {phase == "connected"}

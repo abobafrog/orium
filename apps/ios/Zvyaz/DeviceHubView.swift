@@ -16,11 +16,11 @@ struct DeviceHubView:View {
         List {
             if hub.registry.devices.count > 1 {
                 Section {
-                    TextField("Устройство или группа", text: $search)
+                    TextField(L("Device or group"), text: $search)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                     if !groups.isEmpty {
-                        Picker("Группа", selection: $group) {
-                            Text("Все").tag("")
+                        Picker(L("Group"), selection: $group) {
+                            Text(L("All")).tag("")
                             ForEach(groups, id: \.self) { Text($0).tag($0) }
                         }
                     }
@@ -33,7 +33,7 @@ struct DeviceHubView:View {
                            onToggle: { hub.toggle(record) }, onSettings: { configuring = record })
             }
             if records.isEmpty {
-                ZEmpty(symbol: "magnifyingglass", title: "Ничего не найдено", detail: "Измените запрос или выберите другую группу.")
+                ZEmpty(symbol: "magnifyingglass", title: L("No Results"), detail: L("Try a different search or group."))
             }
         }
         .scrollDismissesKeyboard(.interactively)
@@ -42,27 +42,27 @@ struct DeviceHubView:View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button("Добавить компьютер", systemImage: "plus") { adding = true }
+                    Button(L("Add Computer"), systemImage: "plus") { adding = true }
                         .disabled(hub.registry.devices.count >= 8)
-                    Button("Переименовать", systemImage: "pencil") { editing = hub.selectedRecord }
-                    Button("Все компьютеры", systemImage: "desktopcomputer") { showingFleet = true }
+                    Button(L("Rename"), systemImage: "pencil") { editing = hub.selectedRecord }
+                    Button(L("All Computers"), systemImage: "desktopcomputer") { showingFleet = true }
                         .accessibilityIdentifier("fleet.open")
 
                 } label: { Image(systemName: "ellipsis") }
-                    .accessibilityLabel("Управление компьютерами")
+                    .accessibilityLabel(L("Manage Computers"))
             }
         }
         .sheet(isPresented: $showingFleet) {
             NavigationStack {
                 FleetOverviewView(hub: hub)
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Готово") { showingFleet = false } } }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Done")) { showingFleet = false } } }
             }
         }
         .sheet(isPresented:$adding){DeviceEditor(name:"",group:""){name,group in hub.add(name:name,group:group);return hub.error==nil}}
         .sheet(item:$configuring){record in
             NavigationStack {
                 DeviceSettingsView(model:hub.model(for:record),onToggle:{hub.toggle(record)})
-                    .toolbar{ToolbarItem(placement:.cancellationAction){Button("Готово"){configuring=nil}}}
+                    .toolbar{ToolbarItem(placement:.cancellationAction){Button(L("Done")){configuring=nil}}}
             }
         }
         .sheet(item:$editing){record in DeviceEditor(name:record.name,group:record.group){name,group in hub.rename(record,name:name,group:group);return hub.error==nil}}
@@ -91,9 +91,9 @@ private struct DeviceCard: View {
 
     private var needsSetup: Bool { !model.connectionRequested && !model.hasConnectionProfile }
     private var action: String {
-        if model.connected { return "Отключить" }
-        if model.connectionRequested { return "Остановить подключение" }
-        return needsSetup ? "Настроить подключение" : "Подключиться"
+        if model.connected { return L("Disconnect") }
+        if model.connectionRequested { return L("Stop Connecting") }
+        return needsSetup ? L("Set Up Connection") : L("Connect")
     }
     private var metadata: String {
         let parts = [record.group, model.hostPlatform == .unknown ? "" : model.hostSystemName, model.profile.username]
@@ -109,7 +109,7 @@ private struct DeviceCard: View {
                     if compactSetup {
                         HStack(spacing: 16) {
                             ConnectionOrbit(searching: false, connected: false, width: 76)
-                            Text(record.legacyStorage && record.name == "Мой Mac" ? "Подключить компьютер" : record.name)
+                            Text(record.legacyStorage && record.name == "Мой Mac" ? L("Connect a Computer") : record.name)
                                 .font(.title2.bold()).multilineTextAlignment(.center)
                                 .accessibilityAddTraits(.isHeader)
                         }
@@ -119,20 +119,20 @@ private struct DeviceCard: View {
                         if record.legacyStorage && record.name == "Мой Mac" {
                             if typeSize.isAccessibilitySize {
                                 VStack(spacing: 0) {
-                                    Text("Подключить")
-                                    Text("компьютер")
+                                    Text(L("Connect a"))
+                                    Text(L("Computer (alternate)"))
                                 }
                                 .font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.55)
                                 .accessibilityElement(children: .ignore)
-                                .accessibilityLabel("Подключить компьютер")
+                                .accessibilityLabel(L("Connect a Computer"))
                                 .accessibilityAddTraits(.isHeader)
                             } else {
-                                Text("Подключить компьютер")
+                                Text(L("Connect a Computer"))
                                     .font(.largeTitle.bold()).multilineTextAlignment(.center)
                                     .accessibilityAddTraits(.isHeader)
                             }
                         } else {
-                            Text(record.name).font(.largeTitle.bold()).multilineTextAlignment(.center)
+                            Text(record.localizedName).font(.largeTitle.bold()).multilineTextAlignment(.center)
                                 .accessibilityAddTraits(.isHeader)
                         }
                     } else {
@@ -145,7 +145,7 @@ private struct DeviceCard: View {
                                                 connected: model.connected, width: 76)
                             }
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(record.name).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                                Text(record.localizedName).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                                 Text(model.statusLabel).font(.subheadline.weight(.medium))
                                     .lineLimit(1).minimumScaleFactor(0.7)
                                     .foregroundStyle(statusColor)
@@ -155,7 +155,7 @@ private struct DeviceCard: View {
                             if model.connectionRequested {
                                 Button(action: onToggle) {
                                     if typeSize.isAccessibilitySize {
-                                        Text(model.connected ? "Отключиться" : "Отменить")
+                                        Text(model.connected ? L("Disconnect (alternate)") : L("Cancel"))
                                             .font(.subheadline).frame(minHeight: 44)
                                     } else {
                                         Image(systemName: model.connected ? "power" : "xmark")
@@ -163,7 +163,7 @@ private struct DeviceCard: View {
                                             .background(ZColor.surface, in: Circle())
                                     }
                                 }.buttonStyle(.borderless).foregroundStyle(.primary)
-                                    .accessibilityLabel(model.connected ? "Отключиться" : "Отменить подключение")
+                                    .accessibilityLabel(model.connected ? L("Disconnect (alternate)") : L("Cancel Connection"))
                                     .accessibilityIdentifier("connection.toggle")
                             }
                         }
@@ -173,9 +173,9 @@ private struct DeviceCard: View {
                         Button { pairing = true } label: {
                             Group {
                                 if typeSize.isAccessibilitySize {
-                                    Text("По QR-коду").lineLimit(1).minimumScaleFactor(0.7)
+                                    Text(L("Scan QR Code")).lineLimit(1).minimumScaleFactor(0.7)
                                 } else {
-                                    Label("По QR-коду", systemImage: "qrcode.viewfinder")
+                                    Label(L("Scan QR Code"), systemImage: "qrcode.viewfinder")
                                 }
                             }
                             .font(.headline).frame(maxWidth: .infinity, minHeight: 34)
@@ -183,7 +183,7 @@ private struct DeviceCard: View {
                             .foregroundStyle(ZColor.onAccent).tint(ZColor.accent)
                             .accessibilityIdentifier("connection.toggle")
                         Button(action: onSettings) {
-                            Text("Другие способы")
+                            Text(L("Other Options"))
                                 .multilineTextAlignment(.center)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, minHeight: 44)
@@ -192,7 +192,7 @@ private struct DeviceCard: View {
                         .buttonStyle(.borderless).accessibilityIdentifier("device.settings")
                     } else if !model.connectionRequested {
                         Button(action: onToggle) {
-                            Text("Подключиться").font(.headline).frame(maxWidth: .infinity, minHeight: 34)
+                            Text(L("Connect")).font(.headline).frame(maxWidth: .infinity, minHeight: 34)
                         }.buttonStyle(.borderedProminent).controlSize(.large)
                             .foregroundStyle(ZColor.onAccent).tint(ZColor.accent)
                             .accessibilityIdentifier("connection.toggle")
@@ -205,56 +205,56 @@ private struct DeviceCard: View {
                     NavigationStack {
                         PairingView(model: model)
                             .toolbar { ToolbarItem(placement: .cancellationAction) {
-                                Button("Готово") { pairing = false }
+                                Button(L("Done")) { pairing = false }
                             } }
                     }
                 }
             }
             if model.connected {
                 if model.hasNativeMacTools && model.filesAvailable {
-                    Section("Буфер обмена") { TextBridge(model: model) }.textCase(nil)
+                    Section(L("Clipboard")) { TextBridge(model: model) }.textCase(nil)
                 }
                 Section {
                     NavigationLink { FilesView(model: model) } label: {
-                        Label("Файлы", systemImage: "folder")
+                        Label(L("Files"), systemImage: "folder")
                     }.accessibilityIdentifier("home.files")
                     if model.hasNativeMacTools {
                         NavigationLink { ScreenPreviewView(model: model) } label: {
-                            Label("Снимок экрана", systemImage: "display")
+                            Label(L("Screenshot"), systemImage: "display")
                         }
                     }
                     NavigationLink { MonitorView(model: model) } label: {
-                        Label("Состояние компьютера", systemImage: "waveform.path.ecg")
+                        Label(L("System Status"), systemImage: "waveform.path.ecg")
                     }.accessibilityIdentifier("home.monitor")
                 }
             }
             if !needsSetup {
                 Section {
                     Button(action: onSettings) {
-                        Label("Настройки устройства", systemImage: "gearshape")
+                        Label(L("Device Settings"), systemImage: "gearshape")
                     }.accessibilityIdentifier("device.settings")
-                    DisclosureGroup("Подключение") {
+                    DisclosureGroup(L("Connection")) {
                         if !metadata.isEmpty { Text(metadata) }
                         if model.connected {
                             Text(model.confirmedTransportLabel).accessibilityIdentifier("connection.route")
                             readings
                         } else if let date = record.lastConnected {
-                            Text("Последний вход · " + date.formatted(date: .abbreviated, time: .shortened))
+                            Text(L("Last login · ") + date.formatted(date: .abbreviated, time: .shortened))
                         }
-                        NavigationLink("Диагностика") { ConnectionDiagnosticsView(model: model) }
+                        NavigationLink(L("Diagnostics")) { ConnectionDiagnosticsView(model: model) }
                     }
                 }
             }
         } else {
             Section {
                 Button(action: onSelect) {
-                    HStack { Text(record.name).font(.headline); Spacer(); Text("Выбрать") }
+                    HStack { Text(record.localizedName).font(.headline); Spacer(); Text(L("Select")) }
                 }
                 Text(model.statusLabel).foregroundStyle(statusColor)
                 if let error = model.error { ZFailure(message: error) }
                 if !needsSetup { Button(action, action: onToggle) }
-                Button("Настройки устройства", action: onSettings)
-                Button("Переименовать", action: onEdit)
+                Button(L("Device Settings"), action: onSettings)
+                Button(L("Rename"), action: onEdit)
             }
         }
     }
@@ -266,7 +266,7 @@ private struct DeviceCard: View {
             HStack(alignment: .top, spacing: 10) { metrics }
         }
         if model.hasNativeMacTools, let sample = model.systemSamples.last {
-            Text("Последний замер · " + sample.date.formatted(date: .omitted, time: .standard))
+            Text(L("Last sample · ") + sample.date.formatted(date: .omitted, time: .standard))
                 .font(.caption).foregroundStyle(ZColor.muted)
         }
         if let error = model.systemMonitorError { Text(error).font(.caption).foregroundStyle(ZColor.muted) }
@@ -277,18 +277,18 @@ private struct DeviceCard: View {
             let sample = model.systemSamples.last
             let fresh = sample.map { Date().timeIntervalSince($0.date) <= 25 } ?? false
             metric("CPU", fresh ? sample?.cpu.map { String(format: "%.0f%%", $0.total.busy) } : nil)
-            metric("Сжато в RAM", fresh ? sample?.memory.map {
-                ByteCountFormatter.string(fromByteCount: Int64(clamping: $0.compressed_bytes), countStyle: .memory)
+            metric(L("Compressed in RAM"), fresh ? sample?.memory.map {
+                AppLanguage.byteString(fromByteCount: Int64(clamping: $0.compressed_bytes), countStyle: .memory)
             } : nil)
         } else {
-            metric("Терминалы", String(model.terminals.filter { $0.state == "connected" }.count))
-            metric("Туннели", String(model.tunnels.count))
+            metric(L("Terminals"), String(model.terminals.filter { $0.state == "connected" }.count))
+            metric(L("Tunnels"), String(model.tunnels.count))
         }
         if let observation = model.connectionObservation, let direct = observation.direct,
            let time = model.connectionObservationDate,
            Date().timeIntervalSince(time) <= 25 {
             let rtt = direct ? observation.ssh_rtt_us : observation.relay_rtt_us
-            metric(direct ? "SSH RTT" : "Relay RTT", rtt.map { String(format: "%.0f мс", Double($0) / 1000) })
+            metric(direct ? "SSH RTT" : "Relay RTT", rtt.map { String(format: L("%.0f ms"), Double($0) / 1000) })
         }
     }
 
@@ -309,11 +309,11 @@ private struct DeviceEditor:View {
     var body:some View {
         NavigationStack {
             Form {
-                TextField("Название компьютера",text:$name)
-                TextField("Группа (необязательно)",text:$group)
-                if failed {Text("Не удалось сохранить. Проверьте имя, длину и доступ к Keychain.").foregroundStyle(.orange)}
-            }.navigationTitle("Компьютер")
-            .toolbar {ToolbarItem(placement:.cancellationAction){Button("Отмена"){dismiss()}};ToolbarItem(placement:.confirmationAction){Button("Сохранить"){if onSave(name,group){dismiss()}else{failed=true}}}}
+                TextField(L("Computer name"),text:$name)
+                TextField(L("Group (optional)"),text:$group)
+                if failed {Text(L("Couldn’t save. Check the name, length and Keychain access.")).foregroundStyle(.orange)}
+            }.navigationTitle(L("Computer"))
+            .toolbar {ToolbarItem(placement:.cancellationAction){Button(L("Cancel (alternate)")){dismiss()}};ToolbarItem(placement:.confirmationAction){Button(L("Save")){if onSave(name,group){dismiss()}else{failed=true}}}}
         }
     }
 }
@@ -379,9 +379,9 @@ private struct TextBridge: View {
                 HStack(spacing: 12) { actions }
             }
             if oversized {
-                Text("Выберите текст до 16 КБ.").font(.subheadline)
+                Text(L("Choose up to 16 KB of text.")).font(.subheadline)
             } else if model.clipboardBusy {
-                ProgressView("Копирование…")
+                ProgressView(L("Copying…"))
             } else if let notice = model.clipboardNotice {
                 Text(notice).font(.subheadline).foregroundStyle(.secondary)
             }
@@ -397,24 +397,24 @@ private struct TextBridge: View {
                         TextEditor(text: $draft)
                             .frame(minHeight: 140)
                             .autocorrectionDisabled().textInputAutocapitalization(.never)
-                            .accessibilityLabel("Текст для Mac")
+                            .accessibilityLabel(L("Text for Mac"))
                     } header: { Text(model.displayName) }
                     if draft.utf8.count > 16384 {
-                        Text("Сократите текст до 16 КБ.").foregroundStyle(.red)
+                        Text(L("Shorten the text to 16 KB or less.")).foregroundStyle(.red)
                     }
                     Button {
                         model.transferText(toMac: draft)
                         editing = false
                     } label: {
-                        Label("Скопировать на Mac", systemImage: "doc.on.clipboard")
+                        Label(L("Copy to Mac"), systemImage: "doc.on.clipboard")
                             .frame(maxWidth: .infinity, minHeight: 36)
                     }
                     .disabled(draft.isEmpty || draft.utf8.count > 16384 || !model.connected)
                 }
-                .navigationTitle("Текст для Mac")
+                .navigationTitle(L("Text for Mac"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) {
-                    Button("Отмена") { editing = false }
+                    Button(L("Cancel (alternate)")) { editing = false }
                 }}
             }.presentationDetents([.medium, .large])
         }
@@ -432,12 +432,12 @@ private struct TextBridge: View {
             draft = text
             editing = true
         } label: {
-            Label("На Mac", systemImage: "desktopcomputer").frame(maxWidth: .infinity, minHeight: 44)
+            Label(L("To Mac"), systemImage: "desktopcomputer").frame(maxWidth: .infinity, minHeight: 44)
         }.accessibilityIdentifier("clipboard.send")
-            .accessibilityHint("Открывает текст с iPhone для проверки перед отправкой на Mac.")
+            .accessibilityHint(L("Review text from your iPhone before sending it to your Mac."))
         Button { oversized = false; model.transferText() } label: {
-            Label("На iPhone", systemImage: "iphone").frame(maxWidth: .infinity, minHeight: 44)
+            Label(L("To iPhone"), systemImage: "iphone").frame(maxWidth: .infinity, minHeight: 44)
         }.accessibilityIdentifier("clipboard.receive")
-            .accessibilityHint("Копирует текст с Mac в буфер iPhone.")
+            .accessibilityHint(L("Copy text from your Mac to the iPhone clipboard."))
     }
 }
